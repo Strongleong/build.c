@@ -1,3 +1,29 @@
 # build.c
 
-Crappy C/C++ build system that I build myself
+Crappy self-conained C/C++ build system that I build myself in C99
+
+## How to use
+
+Just copy it to your project and use it.
+
+```
+wget https://github.com/Strongleong/build.c/raw/refs/heads/master/build.c
+cc build.c -o build
+./build
+```
+
+This is it.
+
+## How to configure
+
+```
+vscode build.c
+```
+
+Or whatever text editor you use asshole. Just open it and change the fucking code, it yours now.
+
+You can just call `./build` when you done, it will recompile yourself
+
+Search for CHANGME strings insidue `build.c` to find places where you can change some stuff.
+
+You can figure out the rest by yourself, smart boy
