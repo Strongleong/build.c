@@ -81,19 +81,19 @@ typedef enum BuildLogLevel {
 } BuildLogLevel;
 
 static const char *const build_log_levels[] = {
-  "trace",
-  "debug",
-  "verbose",
-  "info",
-  "warn",
-  "error",
-  "fatal"
+  "\x1b[90;20mTRACE\x1b[0m",
+  "\x1b[90;20mDEBUG\x1b[0m",
+  "\x1b[90;20mVERBOSE\x1b[0m",
+  "\x1b[36;20mINFO\x1b[0m",
+  "\x1b[33;20mWARN\x1b[0m",
+  "\x1b[31;20mERROR\x1b[0m",
+  "\x1b[31;1mFATA\x1b[0mL"
 };
 
 static void build_log(BuildLogLevel level, const char *format, ...) {
   FILE *stream = level >= BUILD_LOG_WARN ? stderr : stdout;
 
-  fprintf(stream, "[build] %-7s", build_log_levels[level]);
+  fprintf(stream, "[build] %-18s", build_log_levels[level]);
 
   va_list args;
   va_start(args, format);
@@ -2040,14 +2040,14 @@ int main(int argc, char **argv) {
    * }
    */
 
-  const char *const source_dirs[] = {"examples", "tools", NULL};
+  const char *const source_dirs[] = {"examples", "tools", "src", NULL};
 
   if (ok && !build_sources(&options, source_dirs)) {
     ok = false;
   }
 
   if (ok && built_count == 0) {
-    LOG_ERROR("No targets found; add targets in main() or source files to a configured directory");
+    LOG_WARN("No targets found; add targets in main() or source files to a configured directory");
     ok = false;
   }
 
