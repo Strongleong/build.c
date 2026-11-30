@@ -44,6 +44,10 @@
  * License: MIT or public domain, at your choice.
  */
 
+#ifdef _WIN32
+#define _CRT_SECURE_NO_WARNINGS
+#endif
+
 #define _POSIX_C_SOURCE 200809L
 
 #include <assert.h>
@@ -602,15 +606,15 @@ static void optly_flag_set_value(OptlyFlag *flag, char *value, OptlyErrors *errs
   switch (flag->type) {
     case OPTLY_TYPE_CHAR:   flag->value.as_char = *value; break;
     case OPTLY_TYPE_STRING: flag->value.as_string = value; break;
-    case OPTLY_TYPE_INT8:   flag->value.as_int8 = strtoll(value, &end, 10); break;
-    case OPTLY_TYPE_INT16:  flag->value.as_int16 = strtoll(value, &end, 10); break;
-    case OPTLY_TYPE_INT32:  flag->value.as_int32 = strtoll(value, &end, 10); break;
-    case OPTLY_TYPE_INT64:  flag->value.as_int64 = strtoll(value, &end, 10); break;
-    case OPTLY_TYPE_UINT8:  flag->value.as_uint8 = strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_UINT16: flag->value.as_uint16 = strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_UINT32: flag->value.as_uint32 = strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_UINT64: flag->value.as_uint64 = strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_FLOAT:  flag->value.as_float = strtof(value, &end); break;
+    case OPTLY_TYPE_INT8:   flag->value.as_int8   = (int8_t)   strtoll(value,  &end, 10); break;
+    case OPTLY_TYPE_INT16:  flag->value.as_int16  = (int16_t)  strtoll(value,  &end, 10); break;
+    case OPTLY_TYPE_INT32:  flag->value.as_int32  = (int32_t)  strtoll(value,  &end, 10); break;
+    case OPTLY_TYPE_INT64:  flag->value.as_int64  = (int64_t)  strtoll(value,  &end, 10); break;
+    case OPTLY_TYPE_UINT8:  flag->value.as_uint8  = (uint8_t)  strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_UINT16: flag->value.as_uint16 = (uint16_t) strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_UINT32: flag->value.as_uint32 = (uint32_t) strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_UINT64: flag->value.as_uint64 = (uint64_t) strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_FLOAT:  flag->value.as_float  = strtof(value, &end); break;
     case OPTLY_TYPE_DOUBLE: flag->value.as_double = strtod(value, &end); break;
     case OPTLY_TYPE_BOOL:   flag->value.as_bool = true; break;
     case OPTLY_TYPE_ENUM:   {
@@ -817,8 +821,8 @@ static void optly_push_positional(OptlyCommand *cmd, char *value) {
     if (p->count > p->max && p->max != 0) {
       p_prev->values[p_prev->count++] = p->values[0];
 
-      for (size_t i = 0; i < p->count - 1; i++) {
-        p->values[i] = p->values[i + 1];
+      for (size_t j = 0; j < p->count - 1; j++) {
+        p->values[j] = p->values[j + 1];
       }
 
       p->count--;
@@ -915,6 +919,18 @@ static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_c
       break;
     }
 
+    if (positional_only) {
+      optly_push_positional(current_cmd, arg);
+      SHIFT_ARG(argv, argc);
+      continue;
+    }
+
+    if (strcmp(arg, "--") == 0) {
+      positional_only = true;
+      SHIFT_ARG(argv, argc);
+      continue;
+    }
+
 #ifdef OPTLY_GEN_HELP_FLAG
     if (optly_is_help_flag(arg)) {
       optly_usage(current_cmd);
@@ -928,18 +944,6 @@ static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_c
       exit(0);
     }
 #endif
-
-    if (positional_only) {
-      optly_push_positional(current_cmd, arg);
-      SHIFT_ARG(argv, argc);
-      continue;
-    }
-
-    if (strcmp(arg, "--") == 0) {
-      positional_only = true;
-      SHIFT_ARG(argv, argc);
-      continue;
-    }
 
     if (arg[0] == '-') {
       if (current_cmd->flags) {
@@ -1237,12 +1241,12 @@ static int compare_file_times(const char *source, const char *binary) {
   }
 
 #if defined(__APPLE__)
-  if (source_stat.st_mtimespec.tv_sec != binary_stat.st_mtimespec.tv_sec) {
-    return source_stat.st_mtimespec.tv_sec > binary_stat.st_mtimespec.tv_sec ? 1 : -1;
+  if (source_stat.st_mtime != binary_stat.st_mtime) {
+    return source_stat.st_mtime > binary_stat.st_mtime ? 1 : -1;
   }
 
-  if (source_stat.st_mtimespec.tv_nsec != binary_stat.st_mtimespec.tv_nsec) {
-    return source_stat.st_mtimespec.tv_nsec > binary_stat.st_mtimespec.tv_nsec ? 1 : -1;
+  if (source_stat.st_mtimensec != binary_stat.st_mtimensec) {
+    return source_stat.st_mtimensec > binary_stat.st_mtimensec ? 1 : -1;
   }
 #else
   if (source_stat.st_mtim.tv_sec != binary_stat.st_mtim.tv_sec) {
@@ -1284,8 +1288,10 @@ static bool copy_file_mtime(const char *source, const char *destination) {
   }
 
 #if defined(__APPLE__)
-  times[0] = st.st_atimespec;
-  times[1] = st.st_mtimespec;
+  times[0].tv_sec = st.st_atime;
+  times[0].tv_nsec = st.st_atimensec;
+  times[1].tv_sec = st.st_mtime;
+  times[1].tv_nsec = st.st_mtimensec;
 #else
   times[0] = st.st_atim;
   times[1] = st.st_mtim;
@@ -2186,7 +2192,7 @@ int main(int argc, char **argv) {
   // CHANGEME:  add root-level targets or pre-build step here.
 
   if (
-    !build_dir(&options, "src", "app") ||
+    !build_dir(&options, "src", "core") ||
     !build_children(&options, "examples") ||
     !build_file(&options, "app.c")
   ) {
