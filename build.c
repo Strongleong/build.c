@@ -2160,8 +2160,8 @@ int main(int argc, char **argv) {
     !build_subdirs(&options, "examples") ||
     !build_file(&options, "app.c")
   ) {
-  goto failed;
-}
+    goto failed;
+  }
 
   /*
    if (
