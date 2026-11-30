@@ -115,7 +115,7 @@ static const char *const build_log_levels[] = {
 static void build_log(BuildLogLevel level, const char *format, ...) {
   FILE *stream = level >= BUILD_LOG_WARN ? stderr : stdout;
 
-  fprintf(stream, "[build] %-18s", build_log_levels[level]);
+  fprintf(stream, "\x1b[90;20m[BUILD]\x1b[0m %-18s", build_log_levels[level]);
 
   va_list args;
   va_start(args, format);
