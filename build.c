@@ -1663,7 +1663,7 @@ static bool compile_sources(const BuildOptions *options, const char *output_name
     return false;
   }
 
-  const char *standard_flag = language == BUILD_CPP ? BUILD_CPP_STANDARD : BUILD_C_STANDARD;
+  const char *standard_flag = language == BUILD_CPP ? "-std="BUILD_CPP_STANDARD : "-std="BUILD_C_STANDARD;
 
   char  flags_storage[BUILD_PATH_MAX];
   char *file_flags[BUILD_MAX_FLAGS];
