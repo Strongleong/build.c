@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build Strum
+        run: |
+          git clone --depth 1 https://github.com/Strongleong/Strum strum
+          cd strum
+          cc build.c -o build
+          ./build -c cc
+          echo "$PWD/out" >> "$GITHUB_PATH"
+
+
+      - name: Build and test
+        run: |
+          cc build.c -o build
+          ./build && ./build test
+
+  windows-mingw:
+    name: windows (mingw)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build the build tool
+        run: gcc -std=c11 -Wall -Wextra -Werror -pedantic build.c -o build.exe
+
+      - name: Build project
+        run: ./build.exe -c gcc -x g++
+
+  windows-msvc:
+    name: windows (msvc)
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: step-security/msvc-dev-cmd@v1
+
+      - name: Build the build tool
+        shell: cmd
+        run: cl /nologo /W4 /WX /std:c11 /TC build.c /Fe:build.exe
+
+      - name: Build project
+        shell: cmd
+        run: build.exe -c cl -x cl

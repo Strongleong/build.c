@@ -606,15 +606,15 @@ static void optly_flag_set_value(OptlyFlag *flag, char *value, OptlyErrors *errs
   switch (flag->type) {
     case OPTLY_TYPE_CHAR:   flag->value.as_char = *value; break;
     case OPTLY_TYPE_STRING: flag->value.as_string = value; break;
-    case OPTLY_TYPE_INT8:   flag->value.as_int8   = (int8_t)   strtoll(value,  &end, 10); break;
-    case OPTLY_TYPE_INT16:  flag->value.as_int16  = (int16_t)  strtoll(value,  &end, 10); break;
-    case OPTLY_TYPE_INT32:  flag->value.as_int32  = (int32_t)  strtoll(value,  &end, 10); break;
-    case OPTLY_TYPE_INT64:  flag->value.as_int64  = (int64_t)  strtoll(value,  &end, 10); break;
-    case OPTLY_TYPE_UINT8:  flag->value.as_uint8  = (uint8_t)  strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_UINT16: flag->value.as_uint16 = (uint16_t) strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_UINT32: flag->value.as_uint32 = (uint32_t) strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_UINT64: flag->value.as_uint64 = (uint64_t) strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_FLOAT:  flag->value.as_float  = strtof(value, &end); break;
+    case OPTLY_TYPE_INT8:   flag->value.as_int8 = (int8_t)strtoll(value, &end, 10); break;
+    case OPTLY_TYPE_INT16:  flag->value.as_int16 = (int16_t)strtoll(value, &end, 10); break;
+    case OPTLY_TYPE_INT32:  flag->value.as_int32 = (int32_t)strtoll(value, &end, 10); break;
+    case OPTLY_TYPE_INT64:  flag->value.as_int64 = (int64_t)strtoll(value, &end, 10); break;
+    case OPTLY_TYPE_UINT8:  flag->value.as_uint8 = (uint8_t)strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_UINT16: flag->value.as_uint16 = (uint16_t)strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_UINT32: flag->value.as_uint32 = (uint32_t)strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_UINT64: flag->value.as_uint64 = (uint64_t)strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_FLOAT:  flag->value.as_float = strtof(value, &end); break;
     case OPTLY_TYPE_DOUBLE: flag->value.as_double = strtod(value, &end); break;
     case OPTLY_TYPE_BOOL:   flag->value.as_bool = true; break;
     case OPTLY_TYPE_ENUM:   {
@@ -1288,9 +1288,9 @@ static bool copy_file_mtime(const char *source, const char *destination) {
   }
 
 #if defined(__APPLE__)
-  times[0].tv_sec = st.st_atime;
+  times[0].tv_sec  = st.st_atime;
   times[0].tv_nsec = st.st_atimensec;
-  times[1].tv_sec = st.st_mtime;
+  times[1].tv_sec  = st.st_mtime;
   times[1].tv_nsec = st.st_mtimensec;
 #else
   times[0] = st.st_atim;
@@ -1437,23 +1437,13 @@ typedef struct BuildChildrenParams {
 } BuildChildrenParams;
 
 #define build_dir(options_, source_dir_, output_name_, ...) \
-  build_dir_impl((options_), (BuildDirParams){ \
-    .source_dir = (source_dir_), \
-    .output_name = (output_name_), \
-    __VA_ARGS__ \
-  })
+  build_dir_impl((options_), (BuildDirParams){.source_dir = (source_dir_), .output_name = (output_name_), __VA_ARGS__})
 
 #define build_file(options_, source_file_, ...) \
-  build_file_impl((options_), (BuildFileParams){ \
-    .source_file = (source_file_), \
-    __VA_ARGS__ \
-  })
+  build_file_impl((options_), (BuildFileParams){.source_file = (source_file_), __VA_ARGS__})
 
 #define build_children(options_, source_dir_, ...) \
-  build_children_impl((options_), (BuildChildrenParams){ \
-    .source_dir = (source_dir_), \
-    __VA_ARGS__ \
-  })
+  build_children_impl((options_), (BuildChildrenParams){.source_dir = (source_dir_), __VA_ARGS__})
 
 typedef struct BuildSources {
   char        paths[BUILD_MAX_SOURCES][BUILD_PATH_MAX];
@@ -1661,8 +1651,7 @@ static int read_flags(const char *path, char *storage, size_t cap, char **flags)
   return count;
 }
 
-static bool compile_sources(const BuildOptions *options, const char *output_name, BuildLanguage language,
-                            const char *const sources[], const char *const flags[], const char *flags_file) {
+static bool compile_sources(const BuildOptions *options, const char *output_name, BuildLanguage language, const char *const sources[], const char *const flags[], const char *flags_file) {
   if (!register_target(output_name)) {
     return false;
   }
@@ -1783,8 +1772,8 @@ bool build_sources_add_file(BuildSources *sources, const char *source_file) {
   sources->items[sources->count] = sources->paths[sources->count];
   sources->count++;
   sources->items[sources->count] = NULL;
-  sources->has_c   = sources->has_c || language == BUILD_C;
-  sources->has_cpp = sources->has_cpp || language == BUILD_CPP;
+  sources->has_c                 = sources->has_c || language == BUILD_C;
+  sources->has_cpp               = sources->has_cpp || language == BUILD_CPP;
   return true;
 }
 
@@ -1831,8 +1820,7 @@ static bool build_sources_language(const BuildSources *sources, const char *dire
   return true;
 }
 
-bool build_target(const BuildOptions *options, const char *output_name, const BuildSources *sources,
-                  const char *const flags[], const char *flags_file) {
+bool build_target(const BuildOptions *options, const char *output_name, const BuildSources *sources, const char *const flags[], const char *flags_file) {
   if (sources == NULL || sources->count == 0) {
     LOG_ERROR("No source files for target %s", output_name);
     return false;
@@ -1949,8 +1937,7 @@ bool build_file_impl(const BuildOptions *options, const BuildFileParams params) 
     return false;
   }
 
-  if (!make_output_name(output_name, sizeof(output_name), name, params.suffix) ||
-      !make_source_flags_file(flags_file, sizeof(flags_file), params.source_file)) {
+  if (!make_output_name(output_name, sizeof(output_name), name, params.suffix) || !make_source_flags_file(flags_file, sizeof(flags_file), params.source_file)) {
     LOG_ERROR("Output or flags path is too long for %s", params.source_file);
     return false;
   }
@@ -2002,8 +1989,7 @@ bool build_children_impl(const BuildOptions *options, const BuildChildrenParams 
       char output_name[BUILD_NAME_MAX];
       char flags_file[BUILD_PATH_MAX];
 
-      if (!make_output_name(output_name, sizeof(output_name), entries[i].name, params.suffix) ||
-          !path_join(flags_file, sizeof(flags_file), path, "build.flags")) {
+      if (!make_output_name(output_name, sizeof(output_name), entries[i].name, params.suffix) || !path_join(flags_file, sizeof(flags_file), path, "build.flags")) {
         LOG_ERROR("Output or flags path is too long for %s", path);
         ok = false;
         continue;
@@ -2019,11 +2005,7 @@ bool build_children_impl(const BuildOptions *options, const BuildChildrenParams 
         continue;
       }
 
-      if (!build_file_impl(options, (BuildFileParams){
-        .source_file = path,
-        .suffix = params.suffix,
-        .flags = params.flags
-      })) {
+      if (!build_file_impl(options, (BuildFileParams){.source_file = path, .suffix = params.suffix, .flags = params.flags})) {
         ok = false;
       }
     }
@@ -2055,6 +2037,334 @@ static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) 
   }
 
   return run_command(command.args, options->silent, options->dry_run) == 0;
+}
+
+static bool ensure_bootstrap_dir(const BuildOptions *options, const char *path) {
+  if (is_fs(path, FS_DIR)) {
+    return true;
+  }
+
+  if (is_fs(path, FS_EXISTS)) {
+    LOG_ERROR("Path exists but is not a directory: %s", path);
+    return false;
+  }
+
+  if (options->dry_run) {
+    if (!options->silent) LOG_INFO("Would create directory: %s", path);
+    return true;
+  }
+
+  if (make_dir(path) != 0 && !is_fs(path, FS_DIR)) {
+    LOG_ERROR("Cannot create directory %s: %s", path, strerror(errno));
+    return false;
+  }
+
+  if (!options->silent) LOG_INFO("Created directory: %s", path);
+  return true;
+}
+
+static bool write_file(const BuildOptions *options, const char *filename, const char *data, size_t size) {
+  if (is_fs(filename, FS_FILE)) {
+    if (!options->silent) {
+      LOG_INFO("Skipping existing file: %s", filename);
+    }
+
+    return true;
+  }
+
+  if (options->dry_run) {
+    if (!options->silent) {
+      LOG_INFO("Would create file: %s", filename);
+    }
+
+    return true;
+  }
+
+  FILE *f = fopen(filename, "w");
+
+  if (!f) {
+    LOG_ERROR("Cannot open file %s: %s", filename, strerror(errno));
+    return false;
+  }
+
+  errno              = 0;
+  size_t written     = fwrite(data, 1, size, f);
+  int    write_error = ferror(f);
+  int    write_errno = errno;
+
+  errno            = 0;
+  int close_status = fclose(f);
+  int close_errno  = errno;
+
+  if (written != size || write_error) {
+    LOG_ERROR("Cannot write file %s: %s", filename, write_errno ? strerror(write_errno) : "I/O error");
+    return false;
+  }
+
+  if (close_status != 0) {
+    LOG_ERROR("Cannot close file %s: %s", filename, close_errno ? strerror(close_errno) : "I/O error");
+    return false;
+  }
+
+  if (!options->silent) {
+    LOG_INFO("Created %s", filename);
+  }
+
+  return true;
+}
+
+#define WRITE_FILE(options_, filename_, data_) write_file((options_), (filename_), (data_), sizeof(data_) - 1)
+
+static bool bootstrap(const BuildOptions *options) {
+  static const char license[] =
+    "------------------------------------------------------------------------------\n"
+    "This software is available under 2 licenses -- choose whichever you prefer.\n"
+    "------------------------------------------------------------------------------\n"
+    "ALTERNATIVE A - MIT License\n"
+    "Copyright (c) 2026 Nikita Chulkov nikita_chul@mail.ru\n"
+    "Permission is hereby granted, free of charge, to any person obtaining a copy of\n"
+    "this software and associated documentation files (the \"Software\"), to deal in\n"
+    "the Software without restriction, including without limitation the rights to\n"
+    "use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies\n"
+    "of the Software, and to permit persons to whom the Software is furnished to do\n"
+    "so, subject to the following conditions:\n"
+    "The above copyright notice and this permission notice shall be included in all\n"
+    "copies or substantial portions of the Software.\n"
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
+    "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n"
+    "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n"
+    "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n"
+    "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n"
+    "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n"
+    "SOFTWARE.\n"
+    "------------------------------------------------------------------------------\n"
+    "ALTERNATIVE B - Public Domain (www.unlicense.org)\n"
+    "This is free and unencumbered software released into the public domain.\n"
+    "Anyone is free to copy, modify, publish, use, compile, sell, or distribute this\n"
+    "software, either in source code form or as a compiled binary, for any purpose,\n"
+    "commercial or non-commercial, and by any means.\n"
+    "In jurisdictions that recognize copyright laws, the author or authors of this\n"
+    "software dedicate any and all copyright interest in the software to the public\n"
+    "domain. We make this dedication for the benefit of the public at large and to\n"
+    "the detriment of our heirs and successors. We intend this dedication to be an\n"
+    "overt act of relinquishment in perpetuity of all present and future rights to\n"
+    "this software under copyright law.\n"
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
+    "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n"
+    "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n"
+    "AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN\n"
+    "ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\n"
+    "WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+    "------------------------------------------------------------------------------\n";
+
+  static const char readme[] =
+    "# My proj";
+
+  static const char changelog[] =
+    "# Changelog\n"
+    "\n"
+    "## Upcoming";
+
+  static const char ci[] =
+    "name: CI\n"
+    "\n"
+    "on:\n"
+    "  push:\n"
+    "    branches: [ master ]\n"
+    "  pull_request:\n"
+    "    branches: [ master ]\n"
+    "  workflow_dispatch:\n"
+    "\n"
+    "permissions:\n"
+    "  contents: read\n"
+    "\n"
+    "concurrency:\n"
+    "  group: ci-${{ github.ref }}\n"
+    "  cancel-in-progress: true\n"
+    "\n"
+    "jobs:\n"
+    "  tests:\n"
+    "    name: tests (${{ matrix.os }})\n"
+    "    runs-on: ${{ matrix.os }}\n"
+    "    strategy:\n"
+    "      fail-fast: false\n"
+    "      matrix:\n"
+    "        os: [ubuntu-latest, macos-latest]\n"
+    "\n"
+    "    steps:\n"
+    "      - uses: actions/checkout@v6\n"
+    "\n"
+    "      - name: Build Strum\n"
+    "        run: |\n"
+    "          git clone --depth 1 https://github.com/Strongleong/Strum strum\n"
+    "          cd strum\n"
+    "          cc build.c -o build\n"
+    "          ./build -c cc\n"
+    "          echo \"$PWD/out\" >> \"$GITHUB_PATH\"\n"
+    "\n"
+    "\n"
+    "      - name: Build and test\n"
+    "        run: |\n"
+    "          cc build.c -o build\n"
+    "          ./build && ./build test\n"
+    "\n"
+    "  windows-mingw:\n"
+    "    name: windows (mingw)\n"
+    "    runs-on: windows-latest\n"
+    "    defaults:\n"
+    "      run:\n"
+    "        shell: bash\n"
+    "\n"
+    "    steps:\n"
+    "      - uses: actions/checkout@v6\n"
+    "\n"
+    "      - name: Build the build tool\n"
+    "        run: gcc -std=c11 -Wall -Wextra -Werror -pedantic build.c -o build.exe\n"
+    "\n"
+    "      - name: Build project\n"
+    "        run: ./build.exe -c gcc -x g++\n"
+    "\n"
+    "  windows-msvc:\n"
+    "    name: windows (msvc)\n"
+    "    runs-on: windows-latest\n"
+    "\n"
+    "    steps:\n"
+    "      - uses: actions/checkout@v6\n"
+    "\n"
+    "      - uses: step-security/msvc-dev-cmd@v1\n"
+    "\n"
+    "      - name: Build the build tool\n"
+    "        shell: cmd\n"
+    "        run: cl /nologo /W4 /WX /std:c11 /TC build.c /Fe:build.exe\n"
+    "\n"
+    "      - name: Build project\n"
+    "        shell: cmd\n"
+    "        run: build.exe -c cl -x cl\n";
+
+  static const char cd[] =
+    "name: CD\n"
+    "\n"
+    "on:\n"
+    "  push:\n"
+    "    tags:\n"
+    "      - 'v*'\n"
+    "\n"
+    "permissions:\n"
+    "  contents: write\n"
+    "\n"
+    "jobs:\n"
+    "  release:\n"
+    "    runs-on: ubuntu-latest\n"
+    "\n"
+    "    steps:\n"
+    "      - uses: actions/checkout@v6\n"
+    "\n"
+    "      - name: Build Strum\n"
+    "        run: |\n"
+    "          git clone --depth 1 https://github.com/Strongleong/Strum strum\n"
+    "          cd strum\n"
+    "          cc build.c -o build\n"
+    "          ./build -c cc\n"
+    "          echo \"$PWD/out\" >> \"$GITHUB_PATH\"\n"
+    "\n"
+    "      - name: Build and test\n"
+    "        run: |\n"
+    "          cc build.c -o build\n"
+    "          ./build && ./build test\n"
+    "\n"
+    "      - name: Check the changelog has an entry for this tag\n"
+    "        run: |\n"
+    "          if ! grep -Fxq \"## ${GITHUB_REF_NAME}\" CHANGELOG.md; then\n"
+    "            echo \"::error::CHANGELOG.md has no '## ${GITHUB_REF_NAME}' heading\"\n"
+    "            exit 1\n"
+    "          fi\n"
+    "\n"
+    "      - name: Prepare release notes\n"
+    "        run: |\n"
+    "          awk -v heading=\"## ${GITHUB_REF_NAME}\" '\n"
+    "            $0 == heading { found=1; next }\n"
+    "            found && /^## / { exit }\n"
+    "            found { print }\n"
+    "          ' CHANGELOG.md > release-notes.md\n"
+    "\n"
+    "          if ! grep -q '[^[:space:]]' release-notes.md; then\n"
+    "            echo \"::error::Could not extract changelog entry for ${GITHUB_REF_NAME}\"\n"
+    "            exit 1\n"
+    "          fi\n"
+    "\n"
+    "          cat release-notes.md\n"
+    "\n"
+    "      - name: Create GitHub Release\n"
+    "        uses: softprops/action-gh-release@v3\n"
+    "        with:\n"
+    "          body_path: ${{ github.workspace }}/release-notes.md\n"
+    "          token: ${{ secrets.GITHUB_TOKEN }}\n";
+
+  static const char clang_format[] =
+    "BasedOnStyle: Google\n"
+    "IndentWidth: 2\n"
+    "ContinuationIndentWidth: 2\n"
+    "UseTab: Never\n"
+    "ColumnLimit: 0\n"
+    "BreakBeforeBraces: Attach\n"
+    "AllowAllParametersOfDeclarationOnNextLine: true\n"
+    "BinPackArguments: false\n"
+    "BinPackParameters: false\n"
+    "AllowShortFunctionsOnASingleLine: None\n"
+    "PointerAlignment: Right\n"
+    "SpaceBeforeParens: ControlStatements\n"
+    "AllowShortCaseLabelsOnASingleLine: true\n"
+    "AlignConsecutiveShortCaseStatements:\n"
+    "  Enabled: true\n"
+    "  AcrossEmptyLines: true\n"
+    "  AcrossComments: true\n"
+    "  AlignCaseColons: false\n"
+    "AlignConsecutiveAssignments:\n"
+    "  Enabled: true\n"
+    "  AcrossEmptyLines: false\n"
+    "  AcrossComments: true\n"
+    "AlignConsecutiveMacros:\n"
+    "  Enabled: true\n"
+    "  AcrossEmptyLines: false\n"
+    "  AcrossComments: true\n"
+    "AlignConsecutiveDeclarations:\n"
+    "  Enabled: true\n"
+    "  AcrossEmptyLines: false\n"
+    "  AcrossComments: true\n"
+    "AllowAllArgumentsOnNextLine: false\n"
+    "PenaltyBreakBeforeFirstCallParameter: 1\n"
+    "PenaltyBreakOpenParenthesis: 0\n"
+    "AlignAfterOpenBracket: BlockIndent\n"
+    "AllowShortBlocksOnASingleLine: Always\n"
+    "AllowShortEnumsOnASingleLine: true\n"
+    "Cpp11BracedListStyle: true\n";
+
+  static const char main[] =
+    "#include <stdio.h>\n"
+    "\n"
+    "int main(void) {\n"
+    "  printf(\"Hello, World!\\n\");\n"
+    "  return 0;\n"
+    "}\n";
+
+  static const char gitignore[] =
+    "out\n"
+    "out/*\n"
+    "build\n"
+    "compile_commands.json\n";
+
+  return ensure_bootstrap_dir(options, "src") &&
+         ensure_bootstrap_dir(options, ".github") &&
+         ensure_bootstrap_dir(options, ".github/workflows") &&
+
+         WRITE_FILE(options, "LICENSE", license) &&
+         WRITE_FILE(options, "README.md", readme) &&
+         WRITE_FILE(options, "src/main.c", main) &&
+         WRITE_FILE(options, ".github/workflows/ci.yml", ci) &&
+         WRITE_FILE(options, ".github/workflows/cd.yml", cd) &&
+         WRITE_FILE(options, ".clang-format", clang_format) &&
+         WRITE_FILE(options, ".gitignore", gitignore) &&
+         WRITE_FILE(options, "CHANGELOG.md", changelog);
 }
 
 static bool rebuild_if_needed(const char *compiler, int argc, char **argv, bool silent) {
@@ -2122,6 +2432,10 @@ static OptlyCommand command = optly_command(
       .positionals = optly_positionals(
         optly_positional("target", .description = "Arguments passed through to the runner", .min = 0, .max = 0)
       )
+    ),
+    optly_command(
+      "bootstrap",
+      .description = "Bootstrap empty fresh project"
     )
 
     /* CHANGEME: Add another command here, e.g.:
@@ -2164,6 +2478,10 @@ int main(int argc, char **argv) {
   if (subcommand != NULL) {
     if (optly_is_command(subcommand, "tests")) {
       return run_tests(&options, subcommand) ? 0 : 1;
+    }
+
+    if (optly_is_command(subcommand, "bootstrap")) {
+      return bootstrap(&options) ? 0 : 1;
     }
 
     /* CHANGEME: handle project-specific commands declared in command.commands.
@@ -2238,8 +2556,8 @@ int main(int argc, char **argv) {
   return 0;
 
 failed:
-    LOG_ERROR("Build failed in %.2fs", timer_now() - started);
-    return 1;
+  LOG_ERROR("Build failed in %.2fs", timer_now() - started);
+  return 1;
 }
 
 /*

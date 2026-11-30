@@ -1,0 +1,57 @@
+name: CD
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build Strum
+        run: |
+          git clone --depth 1 https://github.com/Strongleong/Strum strum
+          cd strum
+          cc build.c -o build
+          ./build -c cc
+          echo "$PWD/out" >> "$GITHUB_PATH"
+
+      - name: Build and test
+        run: |
+          cc build.c -o build
+          ./build && ./build test
+
+      - name: Check the changelog has an entry for this tag
+        run: |
+          if ! grep -Fxq "## ${GITHUB_REF_NAME}" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## ${GITHUB_REF_NAME}' heading"
+            exit 1
+          fi
+
+      - name: Prepare release notes
+        run: |
+          awk -v heading="## ${GITHUB_REF_NAME}" '
+            $0 == heading { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::Could not extract changelog entry for ${GITHUB_REF_NAME}"
+            exit 1
+          fi
+
+          cat release-notes.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          body_path: ${{ github.workspace }}/release-notes.md
+          token: ${{ secrets.GITHUB_TOKEN }}
