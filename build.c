@@ -2,23 +2,41 @@
  * build.c
  *
  * Bootstrap: cc -o build build.c
- * Run:       ./build
- * License:   MIT | Pulic domain: choose whichever you prefer
+ * Run:       ./build [options]
  *
- * Per-target compiler flags:
+ * Crappy C/C++ build system that I build myself
  *
- *   examples/foo.c                  -> examples/foo.flags
- *   examples/foo/main.c + net.c     -> examples/foo/build.flags
+ * Configure targets in main():
  *
- * Each file contains additional compiler arguments, separated by whitespace.
- * Arguments are appended to the compiler command. Missing files are ignored.
+ *   build_dir(&options, "src", "app");       // All sources -> one executable
+ *   build_subdirs(&options, "examples");     // Each subdirectory -> one executable
+ *   build_file(&options, "tools/foo.c");     // One source file -> one executable
  *
- * Example flags file:
- *   -lm
- *   -DUSE_FOO
- *   -Ithird_party/include
+ * Source discovery is recursive for build_dir() and build_subdirs().
+ * Supported extensions: .c, .cpp, .cc, .cxx. C and C++ cannot be mixed
+ * within one target.
  *
- * Shell quoting is not supported; arguments must not contain whitespace.
+ * Optional arguments:
+ *   .flags  Additional compiler arguments.
+ *   .suffix Output suffix (build_file and build_subdirs).
+ *
+ * Per-target flags files:
+ *   src/build.flags                  build_dir()
+ *   examples/foo/build.flags         build_subdirs()
+ *   tools/foo.flags                  build_file("tools/foo.c")
+ *
+ * Flags files contain additional compiler arguments separated by whitespace.
+ * Shell quoting is not supported. Missing files are ignored.
+ *
+ * Project defaults are near the top of this file. Add project-specific
+ * targets, commands and build steps in main().
+ *
+ * Grep for CHANGEME to find places where you can change stuff
+ *
+ * Run ./build --help for available options.
+ * Run ./build tests to execute the .tspec test suite.
+ *
+ * License: MIT or public domain, at your choice you fucking pig
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -47,6 +65,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
+
+// CHANGEME: Some memory limits and default stuff
 
 #define BUILD_SELF_SOURCE "build.c"
 #define BUILD_PATH_MAX    4096
@@ -80,6 +100,8 @@ typedef enum BuildLogLevel {
   BUILD_LOG_FATAL
 } BuildLogLevel;
 
+// CHANGEME: Colors of logging levels
+//
 static const char *const build_log_levels[] = {
   "\x1b[90;20mTRACE\x1b[0m",
   "\x1b[90;20mDEBUG\x1b[0m",
@@ -1385,13 +1407,50 @@ typedef enum BuildLanguage {
   BUILD_CPP
 } BuildLanguage;
 
-typedef struct BuildTarget {
-  const char        *name;
-  BuildLanguage      language;
-  const char        *standard;
-  const char *const *sources;
+typedef struct BuildDirParams {
+  const char        *source_dir;
+  const char        *output_name;
   const char *const *flags;
-} BuildTarget;
+} BuildDirParams;
+
+typedef struct BuildFileParams {
+  const char        *source_file;
+  const char        *suffix;
+  const char *const *flags;
+} BuildFileParams;
+
+typedef struct BuildSubdirsParams {
+  const char        *source_dir;
+  const char        *suffix;
+  const char *const *flags;
+} BuildSubdirsParams;
+
+#define build_dir(options_, source_dir_, output_name_, ...) \
+  build_dir_impl((options_), (BuildDirParams){ \
+    .source_dir = (source_dir_), \
+    .output_name = (output_name_), \
+    __VA_ARGS__ \
+  })
+
+#define build_file(options_, source_file_, ...) \
+  build_file_impl((options_), (BuildFileParams){ \
+    .source_file = (source_file_), \
+    __VA_ARGS__ \
+  })
+
+#define build_subdirs(options_, source_dir_, ...) \
+  build_subdirs_impl((options_), (BuildSubdirsParams){ \
+    .source_dir = (source_dir_), \
+    __VA_ARGS__ \
+  })
+
+typedef struct BuildSources {
+  char        paths[BUILD_MAX_SOURCES][BUILD_PATH_MAX];
+  const char *items[BUILD_MAX_SOURCES];
+  size_t      count;
+  bool        has_c;
+  bool        has_cpp;
+} BuildSources;
 
 typedef struct BuildOptions {
   const char *cc;
@@ -1591,33 +1650,20 @@ static int read_flags(const char *path, char *storage, size_t cap, char **flags)
   return count;
 }
 
-static bool compile_target(const BuildOptions *options, const BuildTarget *target, const char *flags_file) {
-  if (!register_target(target->name)) {
+static bool compile_sources(const BuildOptions *options, const char *output_name, BuildLanguage language,
+                            const char *const sources[], const char *const flags[], const char *flags_file) {
+  if (!register_target(output_name)) {
     return false;
   }
 
-  char output_name[BUILD_NAME_MAX];
   char output[BUILD_PATH_MAX];
-  int  n = snprintf(output_name, sizeof(output_name), "%s%s", target->name, EXE_SUFFIX);
 
-  if (n < 0 || (size_t)n >= sizeof(output_name) || !path_join(output, sizeof(output), options->outdir, output_name)) {
-    LOG_ERROR("Output path is too long for target %s", target->name);
+  if (!path_join(output, sizeof(output), options->outdir, output_name)) {
+    LOG_ERROR("Output path is too long for target %s", output_name);
     return false;
   }
 
-  const char *standard = target->standard;
-
-  if (standard == NULL) {
-    standard = target->language == BUILD_CPP ? BUILD_CPP_STANDARD : BUILD_C_STANDARD;
-  }
-
-  char standard_flag[64];
-  n = snprintf(standard_flag, sizeof(standard_flag), "-std=%s", standard);
-
-  if (n < 0 || (size_t)n >= sizeof(standard_flag)) {
-    LOG_ERROR("Language standard name is too long: %s", standard);
-    return false;
-  }
+  const char *standard_flag = language == BUILD_CPP ? BUILD_CPP_STANDARD : BUILD_C_STANDARD;
 
   char  flags_storage[BUILD_PATH_MAX];
   char *file_flags[BUILD_MAX_FLAGS];
@@ -1631,7 +1677,7 @@ static bool compile_target(const BuildOptions *options, const BuildTarget *targe
     }
   }
 
-  const char  *compiler = target->language == BUILD_CPP ? options->cxx : options->cc;
+  const char  *compiler = language == BUILD_CPP ? options->cxx : options->cc;
   BuildCommand command  = {0};
 
   if (!command_add(&command, compiler) || !command_add(&command, standard_flag)) {
@@ -1660,11 +1706,7 @@ static bool compile_target(const BuildOptions *options, const BuildTarget *targe
     }
   }
 
-  if (!command_add_many(&command, build_include_flags)) {
-    return false;
-  }
-
-  if (!command_add_many(&command, target->sources)) {
+  if (!command_add_many(&command, build_include_flags) || !command_add_many(&command, sources)) {
     return false;
   }
 
@@ -1672,10 +1714,8 @@ static bool compile_target(const BuildOptions *options, const BuildTarget *targe
     return false;
   }
 
-  if (target->flags != NULL) {
-    if (!command_add_many(&command, target->flags)) {
-      return false;
-    }
+  if (flags != NULL && !command_add_many(&command, flags)) {
+    return false;
   }
 
   for (int i = 0; i < file_flag_count; i++) {
@@ -1707,6 +1747,71 @@ static bool source_language(const char *name, BuildLanguage *language) {
   return false;
 }
 
+static int compare_dir_entries(const void *left, const void *right) {
+  const DirEntry *a = left;
+  const DirEntry *b = right;
+
+  return strcmp(a->name, b->name);
+}
+
+static bool collect_sources(const char *directory, BuildSources *sources) {
+  DirEntry entries[BUILD_MAX_ENTRIES];
+  int      count = list_dir(directory, entries);
+
+  if (count < 0) {
+    return false;
+  }
+
+  qsort(entries, (size_t)count, sizeof(entries[0]), compare_dir_entries);
+
+  for (int i = 0; i < count; i++) {
+    char path[BUILD_PATH_MAX];
+
+    if (!path_join(path, sizeof(path), directory, entries[i].name)) {
+      LOG_ERROR("Path is too long: %s/%s", directory, entries[i].name);
+      return false;
+    }
+
+    if (entries[i].dir) {
+      if (!collect_sources(path, sources)) {
+        return false;
+      }
+
+      continue;
+    }
+
+    BuildLanguage language;
+
+    if (!entries[i].file || !source_language(entries[i].name, &language)) {
+      continue;
+    }
+
+    if (sources->count >= BUILD_MAX_SOURCES - 1) {
+      LOG_ERROR("Too many source files under %s (maximum %d)", directory, BUILD_MAX_SOURCES - 1);
+      return false;
+    }
+
+    strcpy(sources->paths[sources->count], path);
+    sources->items[sources->count] = sources->paths[sources->count];
+    sources->count++;
+    sources->has_c   = sources->has_c || language == BUILD_C;
+    sources->has_cpp = sources->has_cpp || language == BUILD_CPP;
+  }
+
+  sources->items[sources->count] = NULL;
+  return true;
+}
+
+static bool build_sources_language(const BuildSources *sources, const char *directory, BuildLanguage *language) {
+  if (sources->has_c && sources->has_cpp) {
+    LOG_ERROR("Mixed C and C++ sources in %s; split them into separate targets", directory);
+    return false;
+  }
+
+  *language = sources->has_cpp ? BUILD_CPP : BUILD_C;
+  return true;
+}
+
 static bool strip_extension(char *out, size_t cap, const char *name) {
   const char *dot = strrchr(name, '.');
 
@@ -1725,48 +1830,122 @@ static bool strip_extension(char *out, size_t cap, const char *name) {
   return true;
 }
 
-static bool compile_source_dir(const BuildOptions *options, const char *root) {
+static const char *path_basename(const char *path) {
+  const char *slash     = strrchr(path, '/');
+  const char *backslash = strrchr(path, '\\');
+
+  if (backslash != NULL && (slash == NULL || backslash > slash)) {
+    slash = backslash;
+  }
+
+  return slash == NULL ? path : slash + 1;
+}
+
+static bool make_output_name(char *out, size_t cap, const char *name, const char *suffix) {
+  int n = snprintf(out, cap, "%s%s", name, suffix == NULL ? EXE_SUFFIX : suffix);
+  return n >= 0 && (size_t)n < cap;
+}
+
+static bool make_source_flags_file(char *out, size_t cap, const char *source_file) {
+  const char *dot = strrchr(source_file, '.');
+
+  if (dot == NULL) {
+    return false;
+  }
+
+  int n = snprintf(out, cap, "%.*s.flags", (int)(dot - source_file), source_file);
+  return n >= 0 && (size_t)n < cap;
+}
+
+static bool build_dir_impl(const BuildOptions *options, const BuildDirParams params) {
+  if (!is_fs(params.source_dir, FS_DIR)) {
+    LOG_ERROR("Source directory does not exist: %s", params.source_dir);
+    return false;
+  }
+
+  BuildSources sources = {0};
+
+  if (!collect_sources(params.source_dir, &sources)) {
+    return false;
+  }
+
+  if (sources.count == 0) {
+    LOG_ERROR("No source files found under %s", params.source_dir);
+    return false;
+  }
+
+  BuildLanguage language;
+
+  if (!build_sources_language(&sources, params.source_dir, &language)) {
+    return false;
+  }
+
+  char output_name[BUILD_NAME_MAX];
+  char flags_file[BUILD_PATH_MAX];
+
+  if (strrchr(params.output_name, '.') != NULL) {
+    int n = snprintf(output_name, sizeof(output_name), "%s", params.output_name);
+
+    if (n < 0 || (size_t)n >= sizeof(output_name)) {
+      LOG_ERROR("Output name is too long: %s", params.output_name);
+      return false;
+    }
+  } else if (!make_output_name(output_name, sizeof(output_name), params.output_name, NULL)) {
+    LOG_ERROR("Output name is too long: %s", params.output_name);
+    return false;
+  }
+
+  if (!path_join(flags_file, sizeof(flags_file), params.source_dir, "build.flags")) {
+    LOG_ERROR("Flags path is too long in %s", params.source_dir);
+    return false;
+  }
+
+  return compile_sources(options, output_name, language, sources.items, params.flags, flags_file);
+}
+
+static bool build_file_impl(const BuildOptions *options, const BuildFileParams params) {
+  BuildLanguage language;
+
+  if (!is_fs(params.source_file, FS_FILE) || !source_language(params.source_file, &language)) {
+    LOG_ERROR("Not a supported source file: %s", params.source_file);
+    return false;
+  }
+
+  const char *basename = path_basename(params.source_file);
+  char        name[BUILD_NAME_MAX];
+  char        output_name[BUILD_NAME_MAX];
+  char        flags_file[BUILD_PATH_MAX];
+
+  if (!strip_extension(name, sizeof(name), basename)) {
+    LOG_ERROR("Could not derive target name from %s", params.source_file);
+    return false;
+  }
+
+  if (!make_output_name(output_name, sizeof(output_name), name, params.suffix) ||
+      !make_source_flags_file(flags_file, sizeof(flags_file), params.source_file)) {
+    LOG_ERROR("Output or flags path is too long for %s", params.source_file);
+    return false;
+  }
+
+  const char *sources[] = {params.source_file, NULL};
+  return compile_sources(options, output_name, language, sources, params.flags, flags_file);
+}
+
+static bool build_subdirs_impl(const BuildOptions *options, const BuildSubdirsParams params) {
+  if (!is_fs(params.source_dir, FS_DIR)) {
+    return true;
+  }
+
   DirEntry entries[BUILD_MAX_ENTRIES];
-  int      count = list_dir(root, entries);
+  int      count = list_dir(params.source_dir, entries);
 
   if (count < 0) {
     return false;
   }
 
+  qsort(entries, (size_t)count, sizeof(entries[0]), compare_dir_entries);
+
   bool ok = true;
-
-  for (int i = 0; i < count; i++) {
-    BuildLanguage language;
-    char          source[BUILD_PATH_MAX];
-    char          name[BUILD_NAME_MAX];
-    char          flags_file[BUILD_PATH_MAX];
-
-    if (!entries[i].file || !source_language(entries[i].name, &language)) {
-      continue;
-    }
-
-    if (!path_join(source, sizeof(source), root, entries[i].name) || !strip_extension(name, sizeof(name), entries[i].name)) {
-      LOG_ERROR("Source path or target name is too long: %s/%s", root, entries[i].name);
-      ok = false;
-      continue;
-    }
-
-    const char *dot = strrchr(source, '.');
-    int         n   = snprintf(flags_file, sizeof(flags_file), "%.*s.flags", (int)(dot - source), source);
-
-    if (n < 0 || (size_t)n >= sizeof(flags_file)) {
-      LOG_ERROR("Flags path is too long for %s", source);
-      ok = false;
-      continue;
-    }
-
-    const char *sources[] = {source, NULL};
-    BuildTarget target    = {name, language, NULL, sources, NULL};
-
-    if (!compile_target(options, &target, flags_file)) {
-      ok = false;
-    }
-  }
 
   for (int i = 0; i < count; i++) {
     if (!entries[i].dir) {
@@ -1775,95 +1954,41 @@ static bool compile_source_dir(const BuildOptions *options, const char *root) {
 
     char directory[BUILD_PATH_MAX];
 
-    if (!path_join(directory, sizeof(directory), root, entries[i].name)) {
-      LOG_ERROR("Directory path is too long: %s/%s", root, entries[i].name);
+    if (!path_join(directory, sizeof(directory), params.source_dir, entries[i].name)) {
+      LOG_ERROR("Directory path is too long: %s/%s", params.source_dir, entries[i].name);
       ok = false;
       continue;
     }
 
-    DirEntry children[BUILD_MAX_ENTRIES];
-    int      child_count = list_dir(directory, children);
+    BuildSources sources = {0};
 
-    if (child_count < 0) {
+    if (!collect_sources(directory, &sources)) {
       ok = false;
       continue;
     }
 
-    char        source_storage[BUILD_MAX_SOURCES][BUILD_PATH_MAX];
-    const char *sources[BUILD_MAX_SOURCES];
-    int         source_count = 0;
-    bool        has_c        = false;
-    bool        has_cpp      = false;
-
-    for (int j = 0; j < child_count; j++) {
-      BuildLanguage language;
-
-      if (!children[j].file || !source_language(children[j].name, &language)) {
-        continue;
-      }
-
-      if (source_count >= BUILD_MAX_SOURCES - 1 || !path_join(source_storage[source_count], sizeof(source_storage[0]), directory, children[j].name)) {
-        LOG_ERROR("Too many sources or source path too long in %s", directory);
-        ok           = false;
-        source_count = -1;
-        break;
-      }
-
-      sources[source_count] = source_storage[source_count];
-      source_count++;
-      has_c   = has_c || language == BUILD_C;
-      has_cpp = has_cpp || language == BUILD_CPP;
-    }
-
-    if (source_count < 0) {
+    if (sources.count == 0) {
       continue;
     }
 
-    if (has_c && has_cpp) {
-      LOG_ERROR("Mixed C and C++ sources in %s; split them into separate targets", directory);
+    BuildLanguage language;
+
+    if (!build_sources_language(&sources, directory, &language)) {
       ok = false;
       continue;
     }
 
-    if (source_count == 0) {
-      continue;
-    }
-
-    sources[source_count] = NULL;
-
+    char output_name[BUILD_NAME_MAX];
     char flags_file[BUILD_PATH_MAX];
 
-    if (!path_join(flags_file, sizeof(flags_file), directory, "build.flags")) {
-      LOG_ERROR("Flags path is too long in %s", directory);
+    if (!make_output_name(output_name, sizeof(output_name), entries[i].name, params.suffix) ||
+        !path_join(flags_file, sizeof(flags_file), directory, "build.flags")) {
+      LOG_ERROR("Output or flags path is too long for %s", directory);
       ok = false;
       continue;
     }
 
-    BuildTarget target = {
-      entries[i].name,
-      has_cpp ? BUILD_CPP : BUILD_C,
-      NULL,
-      sources,
-      NULL
-    };
-
-    if (!compile_target(options, &target, flags_file)) {
-      ok = false;
-    }
-  }
-
-  return ok;
-}
-
-static bool build_sources(const BuildOptions *options, const char *const source_dirs[]) {
-  bool ok = true;
-
-  for (size_t i = 0; source_dirs[i] != NULL; i++) {
-    if (!is_fs(source_dirs[i], FS_DIR)) {
-      continue;
-    }
-
-    if (!compile_source_dir(options, source_dirs[i])) {
+    if (!compile_sources(options, output_name, language, sources.items, params.flags, flags_file)) {
       ok = false;
     }
   }
@@ -1963,7 +2088,7 @@ static OptlyCommand command = optly_command(
       )
     )
 
-    /* Add another command here, e.g.:
+    /* CHANGEME: Add another command here, e.g.:
     , optly_command(
         "nginx",
         .description = "Control nginx",
@@ -2020,55 +2145,67 @@ int main(int argc, char **argv) {
   }
 
   double started = timer_now();
-  bool   ok      = true;
 
   if (!options.dry_run && !ensure_outdir(options.outdir)) {
-    ok = false;
+    // Yes, I am using goto. Because fuck you!
+    goto failed;
   }
 
   built_count = 0;
 
-  /* CHANGEME: add root-level targets or pre-build steps here.
-   * Source directories are scanned automatically by default.
-   * Set ok = false if a custom step fails.
-   *
-   * const char *const app_sources[] = { "app.c", NULL };
-   * const char *const app_flags[] = { "-lm", NULL };
-   * BuildTarget app = { "app", BUILD_C, NULL, app_sources, app_flags };
-   * if (!compile_target(&options, &app, NULL)) {
-   *   ok = false;
-   * }
-   */
+  // CHANGEME:  add root-level targets or pre-build step here.
 
-  const char *const source_dirs[] = {"examples", "tools", "src", NULL};
+  if (
+    !build_dir(&options, "src", "app") ||
+    !build_subdirs(&options, "examples") ||
+    !build_file(&options, "app.c")
+  ) {
+  goto failed;
+}
 
-  if (ok && !build_sources(&options, source_dirs)) {
-    ok = false;
+  /*
+   if (
+    // Build source dir to one "app" executable
+    // Eaxmple: ./src/{core,net,etc.}/{a.c, b.c} compiles to ./out/app
+
+    !build_dir(&options, "src", "app") ||
+
+    // Build each subdirectory in the dir to executable
+    // Eaxmple: ./exampels/01_simple/{a.c, b.c} compiles to ./out/01_simple
+    // Eaxmple: ./exampels/02_another/{c.c, d.c} compiles to ./out/02_another
+
+    !build_subdirs(&options, "examples") ||
+
+    // Build one C file to one executable with same as source file. I guess you can figure this one by yourself
+
+    !build_file(&options, "app.c")) ||
+
+    // You can specify additional arguments to each functions. Look at BuildDirParams|BuildSubdirsParams|BuildFileParams
+    // Here we specify additional flags
+
+    !build_dir(&options, "src", "app", .flags = (const char*[]){"-lm"})
+  ) {
+    goto failed;
   }
+  */
 
-  if (ok && built_count == 0) {
+  if (built_count == 0) {
     LOG_WARN("No targets found; add targets in main() or source files to a configured directory");
-    ok = false;
+    LOG_WARN("Nothing to build");
+    return 3;
   }
 
-  if (ok) {
-    /* CHANGEME: add project-specific steps after a successful build.
-     * Set ok = false if a custom step fails.
-     */
-  }
-
-  double elapsed = timer_now() - started;
-
-  if (!ok) {
-    LOG_ERROR("Build failed in %.2fs", elapsed);
-    return 1;
-  }
+  /* CHANGEME: add project-specific steps after a successful build. */
 
   if (!options.silent) {
-    LOG_INFO("Build completed (%lu target%s) in %.2fs", (unsigned long)built_count, built_count == 1 ? "" : "s", elapsed);
+    LOG_INFO("Build completed (%lu target%s) in %.2fs", (unsigned long)built_count, built_count == 1 ? "" : "s", timer_now() - started);
   }
 
   return 0;
+
+failed:
+    LOG_ERROR("Build failed in %.2fs", timer_now() - started);
+    return 1;
 }
 
 /*
