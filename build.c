@@ -1857,7 +1857,7 @@ static bool make_source_flags_file(char *out, size_t cap, const char *source_fil
   return n >= 0 && (size_t)n < cap;
 }
 
-static bool build_dir_impl(const BuildOptions *options, const BuildDirParams params) {
+bool build_dir_impl(const BuildOptions *options, const BuildDirParams params) {
   if (!is_fs(params.source_dir, FS_DIR)) {
     LOG_ERROR("Source directory does not exist: %s", params.source_dir);
     return false;
@@ -1903,7 +1903,7 @@ static bool build_dir_impl(const BuildOptions *options, const BuildDirParams par
   return compile_sources(options, output_name, language, sources.items, params.flags, flags_file);
 }
 
-static bool build_file_impl(const BuildOptions *options, const BuildFileParams params) {
+bool build_file_impl(const BuildOptions *options, const BuildFileParams params) {
   BuildLanguage language;
 
   if (!is_fs(params.source_file, FS_FILE) || !source_language(params.source_file, &language)) {
@@ -1931,7 +1931,7 @@ static bool build_file_impl(const BuildOptions *options, const BuildFileParams p
   return compile_sources(options, output_name, language, sources, params.flags, flags_file);
 }
 
-static bool build_subdirs_impl(const BuildOptions *options, const BuildSubdirsParams params) {
+bool build_subdirs_impl(const BuildOptions *options, const BuildSubdirsParams params) {
   if (!is_fs(params.source_dir, FS_DIR)) {
     return true;
   }
