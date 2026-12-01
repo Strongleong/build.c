@@ -2171,6 +2171,342 @@ static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) 
   return run_command(command.args, options->silent, options->dry_run) == 0;
 }
 
+static bool ensure_bootstrap_dir(const BuildOptions *options, const char *path) {
+  if (is_fs(path, FS_DIR)) {
+    return true;
+  }
+
+  if (is_fs(path, FS_EXISTS)) {
+    LOG_ERROR("Path exists but is not a directory: %s", path);
+    return false;
+  }
+
+  if (options->dry_run) {
+    if (!options->silent) LOG_INFO("Would create directory: %s", path);
+    return true;
+  }
+
+  if (make_dir(path) != 0 && !is_fs(path, FS_DIR)) {
+    LOG_ERROR("Cannot create directory %s: %s", path, strerror(errno));
+    return false;
+  }
+
+  if (!options->silent) LOG_INFO("Created directory: %s", path);
+  return true;
+}
+
+static bool write_file(const BuildOptions *options, const char *filename, const char *data, size_t size) {
+  if (is_fs(filename, FS_FILE)) {
+    if (!options->silent) {
+      LOG_INFO("Skipping existing file: %s", filename);
+    }
+
+    return true;
+  }
+
+  if (options->dry_run) {
+    if (!options->silent) {
+      LOG_INFO("Would create file: %s", filename);
+    }
+
+    return true;
+  }
+
+  FILE *f = fopen(filename, "w");
+
+  if (!f) {
+    LOG_ERROR("Cannot open file %s: %s", filename, strerror(errno));
+    return false;
+  }
+
+  errno              = 0;
+  size_t written     = fwrite(data, 1, size, f);
+  int    write_error = ferror(f);
+  int    write_errno = errno;
+
+  errno            = 0;
+  int close_status = fclose(f);
+  int close_errno  = errno;
+
+  if (written != size || write_error) {
+    LOG_ERROR("Cannot write file %s: %s", filename, write_errno ? strerror(write_errno) : "I/O error");
+    return false;
+  }
+
+  if (close_status != 0) {
+    LOG_ERROR("Cannot close file %s: %s", filename, close_errno ? strerror(close_errno) : "I/O error");
+    return false;
+  }
+
+  if (!options->silent) {
+    LOG_INFO("Created %s", filename);
+  }
+
+  return true;
+}
+
+#define WRITE_FILE(options_, filename_, data_) write_file((options_), (filename_), (data_), sizeof(data_) - 1)
+
+static bool bootstrap(const BuildOptions *options) {
+  static const char license[] =
+    "------------------------------------------------------------------------------\n"
+    "This software is available under 2 licenses -- choose whichever you prefer.\n"
+    "------------------------------------------------------------------------------\n"
+    "ALTERNATIVE A - MIT License\n"
+    "Copyright (c) 2026 Nikita Chulkov nikita_chul@mail.ru\n"
+    "Permission is hereby granted, free of charge, to any person obtaining a copy of\n"
+    "this software and associated documentation files (the \"Software\"), to deal in\n"
+    "the Software without restriction, including without limitation the rights to\n"
+    "use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies\n"
+    "of the Software, and to permit persons to whom the Software is furnished to do\n"
+    "so, subject to the following conditions:\n"
+    "The above copyright notice and this permission notice shall be included in all\n"
+    "copies or substantial portions of the Software.\n"
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
+    "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n"
+    "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n"
+    "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n"
+    "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n"
+    "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n"
+    "SOFTWARE.\n"
+    "------------------------------------------------------------------------------\n"
+    "ALTERNATIVE B - Public Domain (www.unlicense.org)\n"
+    "This is free and unencumbered software released into the public domain.\n"
+    "Anyone is free to copy, modify, publish, use, compile, sell, or distribute this\n"
+    "software, either in source code form or as a compiled binary, for any purpose,\n"
+    "commercial or non-commercial, and by any means.\n"
+    "In jurisdictions that recognize copyright laws, the author or authors of this\n"
+    "software dedicate any and all copyright interest in the software to the public\n"
+    "domain. We make this dedication for the benefit of the public at large and to\n"
+    "the detriment of our heirs and successors. We intend this dedication to be an\n"
+    "overt act of relinquishment in perpetuity of all present and future rights to\n"
+    "this software under copyright law.\n"
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
+    "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n"
+    "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n"
+    "AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN\n"
+    "ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\n"
+    "WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+    "------------------------------------------------------------------------------\n";
+
+  static const char readme[] =
+    "# My proj\n"
+    "\n"
+    "## How to build\n"
+    "\n"
+    "```console\n"
+    "cc -o build build.c\n"
+    "./build\n"
+    "```\n"
+  ;
+
+  static const char changelog[] =
+    "# Changelog\n"
+    "\n"
+    "## Upcoming\n";
+
+  static const char ci[] =
+    "name: CI\n"
+    "\n"
+    "on:\n"
+    "  push:\n"
+    "    branches: [ master ]\n"
+    "  pull_request:\n"
+    "    branches: [ master ]\n"
+    "  workflow_dispatch:\n"
+    "\n"
+    "permissions:\n"
+    "  contents: read\n"
+    "\n"
+    "concurrency:\n"
+    "  group: ci-${{ github.ref }}\n"
+    "  cancel-in-progress: true\n"
+    "\n"
+    "jobs:\n"
+    "  tests:\n"
+    "    name: tests (${{ matrix.os }})\n"
+    "    runs-on: ${{ matrix.os }}\n"
+    "    strategy:\n"
+    "      fail-fast: false\n"
+    "      matrix:\n"
+    "        os: [ubuntu-latest, macos-latest]\n"
+    "\n"
+    "    steps:\n"
+    "      - uses: actions/checkout@v6\n"
+    "\n"
+    "      - name: Build Strum\n"
+    "        run: |\n"
+    "          git clone --depth 1 https://github.com/Strongleong/Strum strum\n"
+    "          cd strum\n"
+    "          cc build.c -o build\n"
+    "          ./build -c cc\n"
+    "          echo \"$PWD/out\" >> \"$GITHUB_PATH\"\n"
+    "\n"
+    "\n"
+    "      - name: Build and test\n"
+    "        run: |\n"
+    "          cc build.c -o build\n"
+    "          ./build && ./build test\n"
+    "\n"
+    "  windows-mingw:\n"
+    "    name: windows (mingw)\n"
+    "    runs-on: windows-latest\n"
+    "    defaults:\n"
+    "      run:\n"
+    "        shell: bash\n"
+    "\n"
+    "    steps:\n"
+    "      - uses: actions/checkout@v6\n"
+    "\n"
+    "      - name: Build the build tool\n"
+    "        run: gcc -std=c11 -Wall -Wextra -Werror -pedantic build.c -o build.exe\n"
+    "\n"
+    "      - name: Build project\n"
+    "        run: ./build.exe -c gcc -x g++\n"
+    "\n"
+    "  windows-msvc:\n"
+    "    name: windows (msvc)\n"
+    "    runs-on: windows-latest\n"
+    "\n"
+    "    steps:\n"
+    "      - uses: actions/checkout@v6\n"
+    "\n"
+    "      - uses: step-security/msvc-dev-cmd@v1\n"
+    "\n"
+    "      - name: Build the build tool\n"
+    "        shell: cmd\n"
+    "        run: cl /nologo /W4 /WX /std:c11 /TC build.c /Fe:build.exe\n"
+    "\n"
+    "      - name: Build project\n"
+    "        shell: cmd\n"
+    "        run: build.exe -c cl -x cl\n";
+
+  static const char cd[] =
+    "name: CD\n"
+    "\n"
+    "on:\n"
+    "  push:\n"
+    "    tags:\n"
+    "      - 'v*'\n"
+    "\n"
+    "permissions:\n"
+    "  contents: write\n"
+    "\n"
+    "jobs:\n"
+    "  release:\n"
+    "    runs-on: ubuntu-latest\n"
+    "\n"
+    "    steps:\n"
+    "      - uses: actions/checkout@v6\n"
+    "\n"
+    "      - name: Build Strum\n"
+    "        run: |\n"
+    "          git clone --depth 1 https://github.com/Strongleong/Strum strum\n"
+    "          cd strum\n"
+    "          cc build.c -o build\n"
+    "          ./build -c cc\n"
+    "          echo \"$PWD/out\" >> \"$GITHUB_PATH\"\n"
+    "\n"
+    "      - name: Build and test\n"
+    "        run: |\n"
+    "          cc build.c -o build\n"
+    "          ./build && ./build test\n"
+    "\n"
+    "      - name: Check the changelog has an entry for this tag\n"
+    "        run: |\n"
+    "          if ! grep -Fxq \"## ${GITHUB_REF_NAME}\" CHANGELOG.md; then\n"
+    "            echo \"::error::CHANGELOG.md has no '## ${GITHUB_REF_NAME}' heading\"\n"
+    "            exit 1\n"
+    "          fi\n"
+    "\n"
+    "      - name: Prepare release notes\n"
+    "        run: |\n"
+    "          awk -v heading=\"## ${GITHUB_REF_NAME}\" '\n"
+    "            $0 == heading { found=1; next }\n"
+    "            found && /^## / { exit }\n"
+    "            found { print }\n"
+    "          ' CHANGELOG.md > release-notes.md\n"
+    "\n"
+    "          if ! grep -q '[^[:space:]]' release-notes.md; then\n"
+    "            echo \"::error::Could not extract changelog entry for ${GITHUB_REF_NAME}\"\n"
+    "            exit 1\n"
+    "          fi\n"
+    "\n"
+    "          cat release-notes.md\n"
+    "\n"
+    "      - name: Create GitHub Release\n"
+    "        uses: softprops/action-gh-release@v3\n"
+    "        with:\n"
+    "          body_path: ${{ github.workspace }}/release-notes.md\n"
+    "          token: ${{ secrets.GITHUB_TOKEN }}\n";
+
+  static const char clang_format[] =
+    "BasedOnStyle: Google\n"
+    "IndentWidth: 2\n"
+    "ContinuationIndentWidth: 2\n"
+    "UseTab: Never\n"
+    "ColumnLimit: 0\n"
+    "BreakBeforeBraces: Attach\n"
+    "AllowAllParametersOfDeclarationOnNextLine: true\n"
+    "BinPackArguments: false\n"
+    "BinPackParameters: false\n"
+    "AllowShortFunctionsOnASingleLine: None\n"
+    "PointerAlignment: Right\n"
+    "SpaceBeforeParens: ControlStatements\n"
+    "AllowShortCaseLabelsOnASingleLine: true\n"
+    "AlignConsecutiveShortCaseStatements:\n"
+    "  Enabled: true\n"
+    "  AcrossEmptyLines: true\n"
+    "  AcrossComments: true\n"
+    "  AlignCaseColons: false\n"
+    "AlignConsecutiveAssignments:\n"
+    "  Enabled: true\n"
+    "  AcrossEmptyLines: false\n"
+    "  AcrossComments: true\n"
+    "AlignConsecutiveMacros:\n"
+    "  Enabled: true\n"
+    "  AcrossEmptyLines: false\n"
+    "  AcrossComments: true\n"
+    "AlignConsecutiveDeclarations:\n"
+    "  Enabled: true\n"
+    "  AcrossEmptyLines: false\n"
+    "  AcrossComments: true\n"
+    "AllowAllArgumentsOnNextLine: false\n"
+    "PenaltyBreakBeforeFirstCallParameter: 1\n"
+    "PenaltyBreakOpenParenthesis: 0\n"
+    "AlignAfterOpenBracket: BlockIndent\n"
+    "AllowShortBlocksOnASingleLine: Always\n"
+    "AllowShortEnumsOnASingleLine: true\n"
+    "Cpp11BracedListStyle: true\n";
+
+  static const char main[] =
+    "#include <stdio.h>\n"
+    "\n"
+    "int main(void) {\n"
+    "  printf(\"Hello, World!\\n\");\n"
+    "  return 0;\n"
+    "}\n";
+
+  static const char gitignore[] =
+    "out\n"
+    "out/*\n"
+    "build\n"
+    "compile_commands.json\n";
+
+  return ensure_bootstrap_dir(options, "src") &&
+         ensure_bootstrap_dir(options, ".github") &&
+         ensure_bootstrap_dir(options, ".github/workflows") &&
+
+         WRITE_FILE(options, "LICENSE", license) &&
+         WRITE_FILE(options, "README.md", readme) &&
+         WRITE_FILE(options, "src/main.c", main) &&
+         WRITE_FILE(options, ".github/workflows/ci.yml", ci) &&
+         WRITE_FILE(options, ".github/workflows/cd.yml", cd) &&
+         WRITE_FILE(options, ".clang-format", clang_format) &&
+         WRITE_FILE(options, ".gitignore", gitignore) &&
+         WRITE_FILE(options, "CHANGELOG.md", changelog);
+}
+
 static bool rebuild_if_needed(const char *compiler, int argc, char **argv, bool silent) {
   int comparison = compare_file_times(BUILD_SELF_SOURCE, argv[0]);
 
@@ -2231,6 +2567,10 @@ static OptlyCommand command = optly_command(
       .positionals = optly_positionals(
         optly_positional("target", .description = "Arguments passed through to the runner", .min = 0, .max = 0)
       )
+    ),
+    optly_command(
+      "bootstrap",
+      .description = "Bootstrap empty fresh project"
     )
 
     /* CHANGEME: Add another command here, e.g.:
@@ -2284,6 +2624,10 @@ int main(int argc, char **argv) {
   if (subcommand != NULL) {
     if (optly_is_command(subcommand, "test")) {
       return run_tests(&options, subcommand) ? 0 : 1;
+    }
+
+    if (optly_is_command(subcommand, "bootstrap")) {
+      return bootstrap(&options) ? 0 : 1;
     }
 
     /* CHANGEME: handle project-specific commands declared in command.commands.
