@@ -27,3 +27,10 @@ You can just call `./build` when you done, it will recompile yourself
 Search for CHANGME strings insidue `build.c` to find places where you can change some stuff.
 
 You can figure out the rest by yourself, smart boy
+
+## Bootstrap
+
+`build` have `bootstrap` command that auto-creates shit like readme, license and stuff.
+It also creates github workflows files and clangd settings that I particularly like.
+
+If you don't like how it scaffolds my general c project template the you can go fuck yourself asshole!
