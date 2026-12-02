@@ -2,22 +2,30 @@
 
 ## Upcoming
 
+### Added
+
+- `bootstrap -l <name>` (`--stblib`) scaffolds an stb-style single header
+  library: `<name>.h` with version macros, `<NAME>_DEF`, a `<name>_hello()`
+  example and the license, plus a `src/main.c` that uses it.
+- `bootstrap` generates `.clangd`: `-I.` and `-std=c99` for `.c`/`.h` files,
+  and `-D<NAME>_IMPLEMENTATION` for the library header when `-l` is given.
+- Bootstrap's CD workflow can be started manually; it then releases the latest
+  `v*` tag reachable from the branch.
+- `build_release_skip` at the top of `build.c`: names `release` never touches,
+  on top of `.gitignore`. It also covers `.git` and every `CHANGELOG.md`.
+
 ### Changed
 
-- `bootstrap` subcommand now generates .gitignore with `**/.side_effects`
+- `bootstrap` puts the current year and your system user name in the
+  copyright line instead of a hardcoded one, and tells you where to fix it.
+- `bootstrap` generates `.gitignore` with `**/.side_effects/`, and `/build`,
+  `/out`, `/compile_commands.json` now only match at the project root.
 
 ### Fixed
 
 - `.gitignore` entries starting with `**/` are honoured instead of being
   dropped as path patterns.
 - Fixed MSVC warning about conversion from `uint32_t` to `uint16_t`
-
-### Added
-
-- Bootstrap's CD workflow can be started manually; it then releases the latest
-  `v*` tag reachable from the branch.
-- `build_release_skip` at the top of `build.c`: names `release` never touches,
-  on top of `.gitignore`. It also covers `.git` and every `CHANGELOG.md`.
 
 ## v1.0.0
 
