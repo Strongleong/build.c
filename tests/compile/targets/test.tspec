@@ -81,6 +81,121 @@ cc
 + cl /std:c11 /nologo /W4 /O2 /I. /I./libs app.c /Fe: .side_effects/out/app
 
 
+:test silent_prints_nothing_on_success
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 32
+-r -s -c cc -o .side_effects/out
+:int return 0
+:blob stdout 0
+
+:blob stderr 0
+
+
+:test log_level_error_prints_nothing_on_success
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 38
+-r -l error -c cc -o .side_effects/out
+:int return 0
+:blob stdout 0
+
+:blob stderr 0
+
+
+:test verbose_shows_verbose
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 32
+-r -v -c cc -o .side_effects/out
+:int return 0
+:blob stdout_contains 58
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Building core (C)
+
+:blob stdout_contains 76
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Read 1 flag(s) from src/build.flags
+
+
+:test debug_shows_debug
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 38
+-r -l debug -c cc -o .side_effects/out
+:int return 0
+:blob stdout_contains 67
+[90;20m[BUILD][0m [90;20mDEBUG[0m   Found source src/net/net.c
+
+:blob stdout_contains 63
+[90;20m[BUILD][0m [90;20mDEBUG[0m   Registered target core
+
+:blob stdout_contains 81
+[90;20m[BUILD][0m [90;20mDEBUG[0m   No flags file examples/multi/build.flags
+
+
+:test trace_shows_function_calls
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 38
+-r -l trace -c cc -o .side_effects/out
+:int return 0
+:blob stdout_contains 64
+[90;20m[BUILD][0m [90;20mTRACE[0m   register_target("core")
+
+:blob stdout_contains 70
+[90;20m[BUILD][0m [90;20mTRACE[0m   read_flags("src/build.flags", 
+
+:test log_level_must_be_known
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 7
+-l loud
+:int return 2
+:blob stderr 82
+[90;20m[BUILD][0m [31;20mERROR[0m   Invalid enum value 'loud' for --log-level
+
+
 :test real_build_applies_flags_files
 :command compile
 :blob executable 2

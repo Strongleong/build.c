@@ -6,10 +6,19 @@
 
 - `bootstrap --stblib` (`-l`) is now boolean flag that marks your project
    as STB-style library. To provide name for the library use `--name` flag
+- `-s` (`--silent`) is now a shorthand for `--log-level warn`.
+- `run_command(argv, dry_run)` lost its `silent` parameter and `BuildOptions`
+  lost `silent`: the log level decides what gets printed.
 
 ### Added
 
 - `bootstrap --name <name>` (`-n`) flag sets name of your project. Reuqired.
+- `--log-level <level>` (`-l`) sets the minimum log level: `trace`, `debug`,
+  `verbose`, `info` (default), `warn`, `error` or `fatal`. `-v` is a shorthand
+  for `--log-level verbose`. A non-default level is passed on to the child
+  builds of `release`.
+- Logging everywhere: `trace` shows every function call with its arguments,
+  `debug` and `verbose` show what build.c decides and does along the way.
 - `bootstrap --github <user>` (`-g`) sets the GitHub user in the README badges.
   Without it, bootstrap uses the owner of git remote `origin`, then your system
   user name, and tells you which one it picked.

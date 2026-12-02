@@ -112,6 +112,26 @@ Remaining manual steps:
 :blob stderr 0
 
 
+:test forwards_log_level_to_child_builds
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 61
+-r -l verbose -c cc -o .side_effects/out release -v 42.0.0 -f
+:int return 0
+:blob stdout_contains 99
+[90;20m[BUILD][0m [36;20mINFO[0m    + ./build -c cc -x clang++ -o .side_effects/out -l verbose
+
+:blob stdout_contains 102
+[90;20m[BUILD][0m [36;20mINFO[0m    + ./build -c cc -x clang++ -o .side_effects/out -d -l verbose
+
+
 :test needs_bump_or_version
 :command compile
 :blob executable 2
