@@ -2489,13 +2489,13 @@ static bool write_file(const BuildOptions *options, const char *filename, const 
 
 #define WRITE_FILE(options_, filename_, data_) write_file((options_), (filename_), (data_), sizeof(data_) - 1)
 
-static bool bootstrap(const BuildOptions *options) {
+static bool bootstrap(const BuildOptions *options, const char *stblib) {
   static const char license[] =
     "------------------------------------------------------------------------------\n"
     "This software is available under 2 licenses -- choose whichever you prefer.\n"
     "------------------------------------------------------------------------------\n"
     "ALTERNATIVE A - MIT License\n"
-    "Copyright (c) 2026 Nikita Chulkov nikita_chul@mail.ru\n"
+    "Copyright (c) %s %s\n"
     "Permission is hereby granted, free of charge, to any person obtaining a copy of\n"
     "this software and associated documentation files (the \"Software\"), to deal in\n"
     "the Software without restriction, including without limitation the rights to\n"
@@ -2736,6 +2736,30 @@ static bool bootstrap(const BuildOptions *options) {
     "AllowShortEnumsOnASingleLine: true\n"
     "Cpp11BracedListStyle: true\n";
 
+  static const char clangd[] =
+    "CompileFlags:\n"
+    "  Add: [-I.]\n"
+    "If:\n"
+    "  PathMatch: .*\\.[ch]\n"
+    "CompileFlags:\n"
+    "  Add: [-std=c99]\n";
+
+  static const char clangd_lib[] =
+    "---\n"
+    "If:\n"
+    "  PathMatch: %s\\.h\n"
+    "CompileFlags:\n"
+    "  Add: [-D%s_IMPLEMENTATION]\n";
+
+  static const char main_lib[] =
+    "#define %s_IMPLEMENTATION\n"
+    "#include \"%s.h\"\n"
+    "\n"
+    "int main(void) {\n"
+    "  %s_hello();\n"
+    "  return 0;\n"
+    "}\n";
+
   static const char main[] =
     "#include <stdio.h>\n"
     "\n"
@@ -2750,16 +2774,114 @@ static bool bootstrap(const BuildOptions *options) {
     "/compile_commands.json\n"
     "**/.side_effects/\n";
 
+  // NOTE: '$' becomes the library name in upper case, '@' as is.
+  static const char lib_h[] =
+    "/*\n"
+    " * @ v0.0.0\n"
+    " * License: MIT or public domain, at your choice.\n"
+    " */\n"
+    "\n"
+    "#ifndef $_H\n"
+    "#define $_H\n"
+    "\n"
+    "#ifndef $_DEF\n"
+    "#define $_DEF extern\n"
+    "#endif\n"
+    "\n"
+    "#define $_VERSION_MAJOR    0\n"
+    "#define $_VERSION_MINOR    0\n"
+    "#define $_VERSION_RELEASE  0\n"
+    "#define $_VERSION_NUMBER ($_VERSION_MAJOR *100*100 + $_VERSION_MINOR *100 + $_VERSION_RELEASE)\n"
+    "\n"
+    "#define $_VERSION_FULL $_VERSION_MAJOR.$_VERSION_MINOR.$_VERSION_RELEASE\n"
+    "#define $_QUOTE(str) #str\n"
+    "#define $_EXPAND_AND_QUOTE(str) $_QUOTE(str)\n"
+    "#define $_VERSION_STRING $_EXPAND_AND_QUOTE($_VERSION_FULL)\n"
+    "\n"
+    "#ifdef __cplusplus\n"
+    "extern \"C\" {\n"
+    "#endif\n"
+    "\n"
+    "$_DEF void @_hello(void);\n"
+    "\n"
+    "#ifdef __cplusplus\n"
+    "} /* extern \"C\" */\n"
+    "#endif\n"
+    "\n"
+    "#endif /* end of include guard: $_H */\n"
+    "\n"
+    "#ifdef $_IMPLEMENTATION\n"
+    "\n"
+    "#include <stdio.h>\n"
+    "\n"
+    "$_DEF void @_hello(void) {\n"
+    "  printf(\"Hello, World!\\n\");\n"
+    "}\n"
+    "\n"
+    "#endif /* end of include guard: $_IMPLEMENTATION */\n"
+    "\n"
+    "/*\n";
+
+  const char *user = getenv("USER") != NULL ? getenv("USER") : getenv("USERNAME");
+
+  char   upper[BUILD_NAME_MAX] = "";
+  char   year[8];
+  char   license_text[sizeof(license) + BUILD_NAME_MAX];
+  char   main_text[sizeof(main_lib) + 3 * BUILD_NAME_MAX];
+  char   clangd_text[sizeof(clangd) + sizeof(clangd_lib) + 2 * BUILD_NAME_MAX];
+  char   lib_path[BUILD_NAME_MAX + 2];
+  char   lib_text[sizeof(lib_h) + 32 * BUILD_NAME_MAX + sizeof(license_text) + 4];
+  size_t lib_len = 0;
+
+  time_t now = time(NULL);
+
+  if (stblib != NULL && (strlen(stblib) >= BUILD_NAME_MAX || stblib[strspn(stblib, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")] != '\0')) {
+    LOG_ERROR("Library name must be a valid C identifier: %s", stblib);
+    return false;
+  }
+
+  user = user != NULL ? user : "unknown";
+  strftime(year, sizeof(year), "%Y", localtime(&now));
+  snprintf(license_text, sizeof(license_text), license, year, user);
+  snprintf(main_text, sizeof(main_text), "%s", main);
+  snprintf(clangd_text, sizeof(clangd_text), "%s", clangd);
+
+  if (!options->silent && !is_fs("LICENSE", FS_EXISTS)) {
+    LOG_INFO("Copyright holder in LICENSE is '%s' (your system user name), change it if that is wrong", user);
+  }
+
+  for (size_t i = 0; stblib != NULL && stblib[i] != '\0' && i < sizeof(upper) - 1; i++) {
+    upper[i] = stblib[i] >= 'a' && stblib[i] <= 'z' ? (char)(stblib[i] - 'a' + 'A') : stblib[i];
+  }
+
+  for (const char *p = lib_h; stblib != NULL && *p != '\0'; p++) {
+    const char *piece = *p == '$' ? upper : *p == '@' ? stblib
+                                                      : p;
+    size_t      len   = piece == p ? 1 : strlen(piece);
+
+    memcpy(lib_text + lib_len, piece, len);
+    lib_len += len;
+  }
+
+  if (stblib != NULL) {
+    snprintf(lib_path, sizeof(lib_path), "%s.h", stblib);
+    snprintf(lib_text + lib_len, sizeof(lib_text) - lib_len, "%s*/\n", license_text);
+    snprintf(main_text, sizeof(main_text), main_lib, upper, stblib, stblib);
+    snprintf(clangd_text + strlen(clangd_text), sizeof(clangd_text) - strlen(clangd_text), clangd_lib, stblib, upper);
+  }
+
   return ensure_dir(options, "src") &&
          ensure_dir(options, ".github") &&
          ensure_dir(options, ".github/workflows") &&
 
-         WRITE_FILE(options, "LICENSE", license) &&
+         write_file(options, "LICENSE", license_text, strlen(license_text)) &&
          WRITE_FILE(options, "README.md", readme) &&
-         WRITE_FILE(options, "src/main.c", main) &&
+         write_file(options, "src/main.c", main_text, strlen(main_text)) &&
+         (stblib == NULL || write_file(options, lib_path, lib_text, strlen(lib_text))) &&
          WRITE_FILE(options, ".github/workflows/ci.yml", ci) &&
          WRITE_FILE(options, ".github/workflows/cd.yml", cd) &&
          WRITE_FILE(options, ".clang-format", clang_format) &&
+         write_file(options, ".clangd", clangd_text, strlen(clangd_text)) &&
          WRITE_FILE(options, ".gitignore", gitignore) &&
          WRITE_FILE(options, "CHANGELOG.md", changelog);
 }
@@ -3219,7 +3341,10 @@ int main(int argc, char **argv) {
       ),
       optly_command(
         "bootstrap",
-        .description = "Bootstrap empty fresh project"
+        .description = "Bootstrap empty fresh project",
+        .flags       = optly_flags(
+          optly_flag_string("stblib", 'l', "If your project is STB-style library add this to generate .clangd settings for it", .value.as_string = NULL)
+        )
       ),
       optly_command(
         "release",
@@ -3290,7 +3415,7 @@ int main(int argc, char **argv) {
     }
 
     if (optly_is_command(subcommand, "bootstrap")) {
-      return bootstrap(&options) ? 0 : 1;
+      return bootstrap(&options, optly_flag_value_string(subcommand, "stblib")) ? 0 : 1;
     }
 
     if (optly_is_command(subcommand, "release")) {
