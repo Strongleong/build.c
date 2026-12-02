@@ -7,6 +7,8 @@
 - `bootstrap --stblib` (`-l`) is now boolean flag that marks your project
    as STB-style library. To provide name for the library use `--name` flag
 - `-s` (`--silent`) is now a shorthand for `--log-level warn`.
+- Log levels below INFO got their own colors: TRACE dark grey, DEBUG blue,
+  VERBOSE bright blue. FATAL is white on red. Labels line up in every level.
 - `run_command(argv, dry_run)` lost its `silent` parameter and `BuildOptions`
   lost `silent`: the log level decides what gets printed.
 
@@ -19,6 +21,9 @@
   builds of `release`.
 - Logging everywhere: `trace` shows every function call with its arguments,
   `debug` and `verbose` show what build.c decides and does along the way.
+- `--no-color` turns off colored log output. So does the `NO_COLOR`
+  environment variable, and so does writing to anything that is not a
+  terminal (a file, a pipe, an editor's build panel).
 - `bootstrap --github <user>` (`-g`) sets the GitHub user in the README badges.
   Without it, bootstrap uses the owner of git remote `origin`, then your system
   user name, and tells you which one it picked.

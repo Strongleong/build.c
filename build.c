@@ -75,6 +75,7 @@
 
 #ifdef _WIN32
 #include <direct.h>
+#include <io.h>
 #include <process.h>
 #include <sys/stat.h>
 #include <windows.h>
@@ -140,29 +141,43 @@ typedef enum BuildLogLevel {
 
 // CHANGEME: Colors of logging levels
 
-static const char *const build_log_levels[] = {
-  "\x1b[90;20mTRACE\x1b[0m",
-  "\x1b[90;20mDEBUG\x1b[0m",
-  "\x1b[90;20mVERBOSE\x1b[0m",
-  "\x1b[36;20mINFO\x1b[0m",
-  "\x1b[33;20mWARN\x1b[0m",
-  "\x1b[31;20mERROR\x1b[0m",
-  "\x1b[31;1mFATAL\x1b[0m"
+static const char *const build_log_colors[] = {
+  "\x1b[90m",      // TRACE: dark grey
+  "\x1b[34m",      // DEBUG: blue
+  "\x1b[94m",      // VERBOSE: bright blue
+  "\x1b[36m",      // INFO: cyan
+  "\x1b[33m",      // WARN: yellow
+  "\x1b[31m",      // ERROR: red
+  "\x1b[1;97;41m"  // FATAL: bold white on red
 };
+
+static const char *const build_log_labels[] = {"TRACE", "DEBUG", "VERBOSE", "INFO", "WARN", "ERROR", "FATAL"};
 
 // NOTE: Names for --log-level, in BuildLogLevel order.
 static const char *const build_log_level_names[] = {"trace", "debug", "verbose", "info", "warn", "error", "fatal"};
 
 static BuildLogLevel build_log_min_level = BUILD_LOG_INFO;
+static bool          build_log_no_color  = false;
+
+static bool is_terminal(FILE *stream);
 
 static void build_log(BuildLogLevel level, const char *format, ...) {
   if (level < build_log_min_level) {
     return;
   }
 
-  FILE *stream = level >= BUILD_LOG_WARN ? stderr : stdout;
+  // NOTE: Labels are padded to the longest one, VERBOSE, plus a space.
+  static const char padding[] = "        ";
 
-  fprintf(stream, "\x1b[90;20m[BUILD]\x1b[0m %-20s", build_log_levels[level]);
+  FILE       *stream   = level >= BUILD_LOG_WARN ? stderr : stdout;
+  const char *label    = build_log_labels[level];
+  const char *no_color = getenv("NO_COLOR");
+
+  if (!build_log_no_color && (no_color == NULL || no_color[0] == '\0') && is_terminal(stream)) {
+    fprintf(stream, "\x1b[90m[BUILD]\x1b[0m %s%s\x1b[0m%s", build_log_colors[level], label, padding + strlen(label));
+  } else {
+    fprintf(stream, "[BUILD] %s%s", label, padding + strlen(label));
+  }
 
   va_list args;
   va_start(args, format);
@@ -1070,6 +1085,15 @@ typedef struct DirEntry {
   bool dir;
   bool file;
 } DirEntry;
+
+// NOTE: No TRACE here: build_log() calls this, so it would recurse.
+static bool is_terminal(FILE *stream) {
+#ifdef _WIN32
+  return _isatty(_fileno(stream)) != 0;
+#else
+  return isatty(fileno(stream)) != 0;
+#endif
+}
 
 static bool is_fs(const char *path, FsType type) {
   LOG_TRACE("is_fs(\"%s\", %d)", path, type);
@@ -2250,7 +2274,7 @@ static bool changelog_version(const char *path, uint16_t version[3]) {
   return found;
 }
 
-// NOTE: Adds "./build" with the compiler, outdir, debug, log level and sanitizer options; --dry-run is up to run_command().
+// NOTE: Adds "./build" with the compiler, outdir, debug, log level, color and sanitizer options; --dry-run is up to run_command().
 static bool command_add_self(BuildCommand *command, const BuildOptions *options) {
   LOG_TRACE("command_add_self(%p, %p)", (void *)command, (void *)options);
 
@@ -2271,6 +2295,10 @@ static bool command_add_self(BuildCommand *command, const BuildOptions *options)
   }
 
   if (build_log_min_level != BUILD_LOG_INFO && (!command_add(command, "-l") || !command_add(command, build_log_level_names[build_log_min_level]))) {
+    return false;
+  }
+
+  if (build_log_no_color && !command_add(command, "--no-color")) {
     return false;
   }
 
@@ -3551,6 +3579,7 @@ int main(int argc, char **argv) {
       optly_flag_enum("log-level", .shortname = 'l', .description = "Minimum log level", optly_enum_values("info", "trace", "debug", "verbose", "info", "warn", "error", "fatal")),
       optly_flag_bool("verbose", .shortname = 'v', .description = "Shorthand for --log-level verbose"),
       optly_flag_bool("silent", .shortname = 's', .description = "Shorthand for --log-level warn"),
+      optly_flag_bool("no-color", .description = "Never color log output (also: NO_COLOR environment variable)"),
       optly_flag_string("outdir", .shortname = 'o', .description = "Set output directory", .value.as_string = BUILD_DEFAULT_OUTDIR),
       optly_flag_string("c-compiler", .shortname = 'c', .description = "Set C compiler", .value.as_string = BUILD_DEFAULT_CC),
       optly_flag_string("cpp-compiler", .shortname = 'x', .description = "Set C++ compiler", .value.as_string = BUILD_DEFAULT_CXX),
@@ -3623,6 +3652,8 @@ int main(int argc, char **argv) {
   options.thread_sanitizer = optly_flag_value_bool(&command, "thread-sanitizer");
 
   const char *level = optly_flag_value_enum(&command, "log-level");
+
+  build_log_no_color = optly_flag_value_bool(&command, "no-color");
 
   for (size_t i = 0; i < sizeof(build_log_level_names) / sizeof(build_log_level_names[0]); i++) {
     if (strcmp(level, build_log_level_names[i]) == 0) {
