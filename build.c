@@ -2737,12 +2737,10 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
     "Cpp11BracedListStyle: true\n";
 
   static const char clangd[] =
-    "CompileFlags:\n"
-    "  Add: [-I.]\n"
     "If:\n"
     "  PathMatch: .*\\.[ch]\n"
     "CompileFlags:\n"
-    "  Add: [-std=c99]\n";
+    "  Add: [-I., -std=c99]\n";
 
   static const char clangd_lib[] =
     "---\n"
@@ -2832,6 +2830,8 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
   char   lib_path[BUILD_NAME_MAX + 2];
   char   lib_text[sizeof(lib_h) + 32 * BUILD_NAME_MAX + sizeof(license_text) + 4];
   size_t lib_len = 0;
+  size_t copyright_line = 1;
+  size_t lib_h_lines    = 0;
 
   time_t now = time(NULL);
 
@@ -2845,10 +2845,6 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
   snprintf(license_text, sizeof(license_text), license, year, user);
   snprintf(main_text, sizeof(main_text), "%s", main);
   snprintf(clangd_text, sizeof(clangd_text), "%s", clangd);
-
-  if (!options->silent && !is_fs("LICENSE", FS_EXISTS)) {
-    LOG_INFO("Copyright holder in LICENSE is '%s' (your system user name), change it if that is wrong", user);
-  }
 
   for (size_t i = 0; stblib != NULL && stblib[i] != '\0' && i < sizeof(upper) - 1; i++) {
     upper[i] = stblib[i] >= 'a' && stblib[i] <= 'z' ? (char)(stblib[i] - 'a' + 'A') : stblib[i];
@@ -2868,6 +2864,26 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
     snprintf(lib_text + lib_len, sizeof(lib_text) - lib_len, "%s*/\n", license_text);
     snprintf(main_text, sizeof(main_text), main_lib, upper, stblib, stblib);
     snprintf(clangd_text + strlen(clangd_text), sizeof(clangd_text) - strlen(clangd_text), clangd_lib, stblib, upper);
+  }
+
+  for (const char *p = license; !starts_with(p, "Copyright"); p++) {
+    if (*p == '\n') {
+      copyright_line++;
+    }
+  }
+
+  for (const char *p = lib_h; *p != '\0'; p++) {
+    if (*p == '\n') {
+      lib_h_lines++;
+    }
+  }
+
+  if (!options->silent && !is_fs("LICENSE", FS_EXISTS)) {
+    LOG_INFO("Copyright holder is '%s' (your system user name), fix LICENSE:%zu if that is wrong", user, copyright_line);
+  }
+
+  if (!options->silent && stblib != NULL && !is_fs(lib_path, FS_EXISTS)) {
+    LOG_INFO("Same copyright line is in %s:%zu", lib_path, lib_h_lines + copyright_line);
   }
 
   return ensure_dir(options, "src") &&
