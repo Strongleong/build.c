@@ -150,7 +150,7 @@ static const char *const build_log_levels[] = {
 static void build_log(BuildLogLevel level, const char *format, ...) {
   FILE *stream = level >= BUILD_LOG_WARN ? stderr : stdout;
 
-  fprintf(stream, "\x1b[90;20m[BUILD]\x1b[0m %-18s", build_log_levels[level]);
+  fprintf(stream, "\x1b[90;20m[BUILD]\x1b[0m %-20s", build_log_levels[level]);
 
   va_list args;
   va_start(args, format);
@@ -2438,6 +2438,8 @@ static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) 
 }
 
 static bool write_file(const BuildOptions *options, const char *filename, const char *data, size_t size) {
+  LOG_VERBOSE("Writing file %s...", filename);
+
   if (is_fs(filename, FS_FILE)) {
     if (!options->silent) {
       LOG_INFO("Skipping existing file: %s", filename);
@@ -2489,7 +2491,7 @@ static bool write_file(const BuildOptions *options, const char *filename, const 
 
 #define WRITE_FILE(options_, filename_, data_) write_file((options_), (filename_), (data_), sizeof(data_) - 1)
 
-static bool bootstrap(const BuildOptions *options, const char *stblib) {
+static bool bootstrap(const BuildOptions *options, const char *proj_name, bool is_stb) {
   static const char license[] =
     "------------------------------------------------------------------------------\n"
     "This software is available under 2 licenses -- choose whichever you prefer.\n"
@@ -2532,13 +2534,18 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
     "------------------------------------------------------------------------------\n";
 
   static const char readme[] =
-    "# My proj\n"
+    "# %s\n"
+    "\n"
+    "[![.github/workflows/ci.yml](https://github.com/%s/%s/actions/workflows/ci.yml/badge.svg)](https://github.com/%s/%s/actions/workflows/ci.yml)\n"
+    "\n"
+    "[![.github/workflows/cd.yml](https://github.com/%s/%s/actions/workflows/cd.yml/badge.svg)](https://github.com/%s/%s/actions/workflows/cd.yml)\n"
     "\n"
     "## How to build\n"
     "\n"
     "```console\n"
     "cc -o build build.c\n"
     "./build\n"
+    "./build --help\n"
     "```\n";
 
   static const char changelog[] =
@@ -2827,6 +2834,7 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
   char   license_text[sizeof(license) + BUILD_NAME_MAX];
   char   main_text[sizeof(main_lib) + 3 * BUILD_NAME_MAX];
   char   clangd_text[sizeof(clangd) + sizeof(clangd_lib) + 2 * BUILD_NAME_MAX];
+  char   readme_text[sizeof(readme) * BUILD_NAME_MAX * 5];
   char   lib_path[BUILD_NAME_MAX + 2];
   char   lib_text[sizeof(lib_h) + 32 * BUILD_NAME_MAX + sizeof(license_text) + 4];
   size_t lib_len = 0;
@@ -2835,23 +2843,24 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
 
   time_t now = time(NULL);
 
-  if (stblib != NULL && (strlen(stblib) >= BUILD_NAME_MAX || stblib[strspn(stblib, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")] != '\0')) {
-    LOG_ERROR("Library name must be a valid C identifier: %s", stblib);
+  if (is_stb && (strlen(proj_name) >= BUILD_NAME_MAX || proj_name[strspn(proj_name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")] != '\0')) {
+    LOG_ERROR("Library name must be a valid C identifier: %s", proj_name);
     return false;
   }
 
   user = user != NULL ? user : "unknown";
   strftime(year, sizeof(year), "%Y", localtime(&now));
   snprintf(license_text, sizeof(license_text), license, year, user);
+  snprintf(readme_text, sizeof(readme_text), readme, proj_name, user, proj_name, user, proj_name, user, proj_name, user, proj_name);
   snprintf(main_text, sizeof(main_text), "%s", main);
   snprintf(clangd_text, sizeof(clangd_text), "%s", clangd);
 
-  for (size_t i = 0; stblib != NULL && stblib[i] != '\0' && i < sizeof(upper) - 1; i++) {
-    upper[i] = stblib[i] >= 'a' && stblib[i] <= 'z' ? (char)(stblib[i] - 'a' + 'A') : stblib[i];
+  for (size_t i = 0; proj_name != NULL && proj_name[i] != '\0' && i < sizeof(upper) - 1; i++) {
+    upper[i] = proj_name[i] >= 'a' && proj_name[i] <= 'z' ? (char)(proj_name[i] - 'a' + 'A') : proj_name[i];
   }
 
-  for (const char *p = lib_h; stblib != NULL && *p != '\0'; p++) {
-    const char *piece = *p == '$' ? upper : *p == '@' ? stblib
+  for (const char *p = lib_h; proj_name != NULL && *p != '\0'; p++) {
+    const char *piece = *p == '$' ? upper : *p == '@' ? proj_name
                                                       : p;
     size_t      len   = piece == p ? 1 : strlen(piece);
 
@@ -2859,11 +2868,11 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
     lib_len += len;
   }
 
-  if (stblib != NULL) {
-    snprintf(lib_path, sizeof(lib_path), "%s.h", stblib);
+  if (is_stb) {
+    snprintf(lib_path, sizeof(lib_path), "%s.h", proj_name);
     snprintf(lib_text + lib_len, sizeof(lib_text) - lib_len, "%s*/\n", license_text);
-    snprintf(main_text, sizeof(main_text), main_lib, upper, stblib, stblib);
-    snprintf(clangd_text + strlen(clangd_text), sizeof(clangd_text) - strlen(clangd_text), clangd_lib, stblib, upper);
+    snprintf(main_text, sizeof(main_text), main_lib, upper, proj_name, proj_name);
+    snprintf(clangd_text + strlen(clangd_text), sizeof(clangd_text) - strlen(clangd_text), clangd_lib, proj_name, upper);
   }
 
   for (const char *p = license; !starts_with(p, "Copyright"); p++) {
@@ -2882,7 +2891,7 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
     LOG_INFO("Copyright holder is '%s' (your system user name), fix LICENSE:%zu if that is wrong", user, copyright_line);
   }
 
-  if (!options->silent && stblib != NULL && !is_fs(lib_path, FS_EXISTS)) {
+  if (!options->silent && is_stb && !is_fs(lib_path, FS_EXISTS)) {
     LOG_INFO("Same copyright line is in %s:%zu", lib_path, lib_h_lines + copyright_line);
   }
 
@@ -2891,9 +2900,9 @@ static bool bootstrap(const BuildOptions *options, const char *stblib) {
          ensure_dir(options, ".github/workflows") &&
 
          write_file(options, "LICENSE", license_text, strlen(license_text)) &&
-         WRITE_FILE(options, "README.md", readme) &&
+         write_file(options, "README.md", readme_text, strlen(readme_text)) &&
          write_file(options, "src/main.c", main_text, strlen(main_text)) &&
-         (stblib == NULL || write_file(options, lib_path, lib_text, strlen(lib_text))) &&
+         (!is_stb || write_file(options, lib_path, lib_text, strlen(lib_text))) &&
          WRITE_FILE(options, ".github/workflows/ci.yml", ci) &&
          WRITE_FILE(options, ".github/workflows/cd.yml", cd) &&
          WRITE_FILE(options, ".clang-format", clang_format) &&
@@ -3359,7 +3368,8 @@ int main(int argc, char **argv) {
         "bootstrap",
         .description = "Bootstrap empty fresh project",
         .flags       = optly_flags(
-          optly_flag_string("stblib", 'l', "If your project is STB-style library add this to generate .clangd settings for it", .value.as_string = NULL)
+          optly_flag_string("name", 'n', "Name of your project", .required = true, .value.as_string = NULL),
+          optly_flag_bool("stblib", 'l', "If your project is STB-style library add this to generate basic lib.h template and .clangd settings for it")
         )
       ),
       optly_command(
@@ -3431,7 +3441,7 @@ int main(int argc, char **argv) {
     }
 
     if (optly_is_command(subcommand, "bootstrap")) {
-      return bootstrap(&options, optly_flag_value_string(subcommand, "stblib")) ? 0 : 1;
+      return bootstrap(&options, optly_flag_value_string(subcommand, "name"), optly_flag_value_bool(subcommand, "stblib")) ? 0 : 1;
     }
 
     if (optly_is_command(subcommand, "release")) {
