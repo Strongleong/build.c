@@ -2,6 +2,11 @@
 
 ## Upcoming
 
+### Fixed
+
+- `.gitignore` entries starting with `**/` are honoured instead of being
+  dropped as path patterns.
+
 ### Added
 
 - Bootstrap's CD workflow can be started manually; it then releases the latest
