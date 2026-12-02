@@ -1,0 +1,181 @@
+:test patch_shows_every_replacement
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 38
+docs/notes.txt .side_effects/notes.txt
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 46
+-r -c cc -o .side_effects/out release -b patch
+:int return 0
+:blob stdout 1015
+  [X] CHANGELOG.md '## Upcoming' is well-formed
+[90;20m[BUILD][0m [36;20mINFO[0m  Releasing v41.41.41 -> v41.41.42
+[90;20m[BUILD][0m [36;20mINFO[0m  Would update CHANGELOG.md
+
+./crlf.txt:1
+- Windows v41.41.41
++ Windows v41.41.42
+[90;20m[BUILD][0m [36;20mINFO[0m  Would update ./crlf.txt
+
+./docs/notes.txt:1
+- Current: v41.41.41
++ Current: v41.41.42
+
+./docs/notes.txt:2
+- Mixed: v41.41.41 and v41.41.410
++ Mixed: v41.41.42 and v41.41.410
+[90;20m[BUILD][0m [36;20mINFO[0m  Would update ./docs/notes.txt
+
+./include/demo.h:4
+- #define DEMO_VERSION "v41.41.41"
++ #define DEMO_VERSION "v41.41.42"
+[90;20m[BUILD][0m [36;20mINFO[0m  Would update ./include/demo.h
+[90;20m[BUILD][0m [36;20mINFO[0m  + ./build -c cc -x clang++ -o .side_effects/out
+[90;20m[BUILD][0m [36;20mINFO[0m  + ./build -c cc -x clang++ -o .side_effects/out -d
+
+All checks passed for v41.41.42.
+
+Remaining manual steps:
+  git commit -am 'chore: version bumped to v41.41.42'
+  git tag v41.41.42
+  git push origin master --tags
+
+:blob stderr 0
+
+:file_contains 12 CHANGELOG.md 95
+# Changelog
+
+## Upcoming
+
+### Added
+
+- Something new
+
+## v41.41.41
+
+### Added
+
+- First release
+
+:file_contains 14 docs/notes.txt 107
+Current: v41.41.41
+Mixed: v41.41.41 and v41.41.410
+Untouched: v41.41.410 v141.41.41 xv41.41.41 v41.41.41.1
+
+
+:test force_skips_diffs
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 38
+docs/notes.txt .side_effects/notes.txt
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 50
+-r -c cc -o .side_effects/out release -v 42.0.0 -f
+:int return 0
+:blob stdout 713
+  [X] CHANGELOG.md '## Upcoming' is well-formed
+[90;20m[BUILD][0m [36;20mINFO[0m  Releasing v41.41.41 -> v42.0.0
+[90;20m[BUILD][0m [36;20mINFO[0m  Would update CHANGELOG.md
+[90;20m[BUILD][0m [36;20mINFO[0m  Would update ./crlf.txt
+[90;20m[BUILD][0m [36;20mINFO[0m  Would update ./docs/notes.txt
+[90;20m[BUILD][0m [36;20mINFO[0m  Would update ./include/demo.h
+[90;20m[BUILD][0m [36;20mINFO[0m  + ./build -c cc -x clang++ -o .side_effects/out
+[90;20m[BUILD][0m [36;20mINFO[0m  + ./build -c cc -x clang++ -o .side_effects/out -d
+
+All checks passed for v42.0.0.
+
+Remaining manual steps:
+  git commit -am 'chore: version bumped to v42.0.0'
+  git tag v42.0.0
+  git push origin master --tags
+
+:blob stderr 0
+
+
+:test needs_bump_or_version
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command release
+:blob executable 19
+.side_effects/build
+:blob args 10
+-r release
+:int return 1
+:blob stderr 92
+[90;20m[BUILD][0m [31;20mERROR[0m Specify --bump <major|minor|patch> or --version X.Y.Z
+
+
+:test version_must_be_newer
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command release
+:blob executable 19
+.side_effects/build
+:blob args 22
+-r release -v 41.41.41
+:int return 1
+:blob stderr 98
+[90;20m[BUILD][0m [31;20mERROR[0m New version v41.41.41 is not greater than current v41.41.41
+
+
+:test version_must_be_x_y_z
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command release
+:blob executable 19
+.side_effects/build
+:blob args 17
+-r release -v 1.2
+:int return 1
+:blob stderr 78
+[90;20m[BUILD][0m [31;20mERROR[0m Invalid --version '1.2', expected X.Y.Z
+
+
+:test bump_must_be_known
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command release
+:blob executable 19
+.side_effects/build
+:blob args 18
+-r release -b huge
+:int return 2
+:blob stderr_contains 75
+[90;20m[BUILD][0m [31;20mERROR[0m Invalid enum value 'huge' for --bump
+
