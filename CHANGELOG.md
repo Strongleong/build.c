@@ -6,6 +6,7 @@
 
 - `.gitignore` entries starting with `**/` are honoured instead of being
   dropped as path patterns.
+- Fixed MSVC warning about conversion from `uint32_t` to `uint16_t`
 
 ### Added
 

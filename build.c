@@ -2101,7 +2101,7 @@ static bool version_parse(const char *text, uint16_t version[3]) {
       return false;
     }
 
-    parsed[i] = value;
+    parsed[i] = (uint16_t)value;
 
     if (i < 2 && *p != '.') {
       return false;
