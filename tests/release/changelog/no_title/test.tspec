@@ -1,0 +1,16 @@
+:test changelog_no_title_is_rejected
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command release
+:blob executable 19
+.side_effects/build
+:blob args 19
+-r release -b patch
+:int return 1
+:blob stderr 81
+[90;20m[BUILD][0m [31;20mERROR[0m CHANGELOG.md must start with '# Changelog'
+

@@ -1,0 +1,5 @@
+# release skips these; build.c ignores '!' lines, git re-includes them so they stay tracked
+ignored/
+test.tspec
+!ignored/
+!test.tspec

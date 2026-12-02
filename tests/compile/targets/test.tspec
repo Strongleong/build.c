@@ -1,0 +1,102 @@
+:test dry_run_prints_every_target
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 29
+-r -c cc -o .side_effects/out
+:int return 0
+:blob stdout_contains 80
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .side_effects/out
+
+:blob stdout_contains 114
++ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+
+:blob stdout_contains 97
++ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs examples/hello.c -o .side_effects/out/hello -DHELLO
+
+:blob stdout_contains 110
++ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs examples/multi/a.c examples/multi/b.c -o .side_effects/out/multi
+
+:blob stdout_contains 76
++ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out/app
+
+:blob stdout_contains 69
+[90;20m[BUILD][0m [36;20mINFO[0m  Build completed (4 targets) in 
+
+:test debug_uses_thread_sanitizer
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 35
+-r -d -t -c cc -o .side_effects/out
+:int return 0
+:blob stdout_contains 160
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+
+:blob stdout_contains 143
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs examples/hello.c -o .side_effects/out/hello -DHELLO
+
+:blob stdout_contains 156
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs examples/multi/a.c examples/multi/b.c -o .side_effects/out/multi
+
+:blob stdout_contains 122
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs app.c -o .side_effects/out/app
+
+
+:test msvc_command_line
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 35
+-r -c cl -x cl -o .side_effects/out
+:int return 0
+:blob stdout_contains 114
++ cl /std:c11 /nologo /W4 /O2 /I. /I./libs src/main.c src/net/net.c /Fe: .side_effects/out/core -DFROM_FLAGS_FILE
+
+:blob stdout_contains 97
++ cl /std:c11 /nologo /W4 /O2 /I. /I./libs examples/hello.c /Fe: .side_effects/out/hello -DHELLO
+
+:blob stdout_contains 110
++ cl /std:c11 /nologo /W4 /O2 /I. /I./libs examples/multi/a.c examples/multi/b.c /Fe: .side_effects/out/multi
+
+:blob stdout_contains 76
++ cl /std:c11 /nologo /W4 /O2 /I. /I./libs app.c /Fe: .side_effects/out/app
+
+
+:test real_build_applies_flags_files
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command build
+:blob executable 19
+.side_effects/build
+:blob args 29
+-s -c cc -o .side_effects/out
+:int return 0
+:blob stdout 0
+
+:file 22 .side_effects/out/core
+:file 23 .side_effects/out/hello
+:file 23 .side_effects/out/multi
+:file 21 .side_effects/out/app
