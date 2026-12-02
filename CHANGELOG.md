@@ -2,6 +2,18 @@
 
 ## Upcoming
 
+### Changed
+
+- `bootstrap --stblib` (`-l`) is now boolean flag that marks your project
+   as STB-style library. To provide name for the library use `--name` flag
+
+### Added
+
+- `bootstrap --name <name>` (`-n`) flag sets name of your project. Reuqired.
+- `bootstrap --github <user>` (`-g`) sets the GitHub user in the README badges.
+  Without it, bootstrap uses the owner of git remote `origin`, then your system
+  user name, and tells you which one it picked.
+
 ## v1.1.0
 
 ### Added
