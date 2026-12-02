@@ -6,6 +6,8 @@
 
 - Bootstrap's CD workflow can be started manually; it then releases the latest
   `v*` tag reachable from the branch.
+- `build_release_skip` at the top of `build.c`: names `release` never touches,
+  on top of `.gitignore`. It also covers `.git` and every `CHANGELOG.md`.
 
 ## v1.0.0
 

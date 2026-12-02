@@ -121,6 +121,10 @@ static const char *const build_msvc_release_flags[] = {"/O2", NULL};
 static const char *const build_msvc_debug_flags[]   = {"/Od", "/Zi", NULL};
 static const char *const build_msvc_include_flags[] = {"/I.", "/I./libs", NULL};
 
+// CHANGEME: Names `release` never touches at any depth, on top of .gitignore. "tests" and "test.tspec" keep it out of the test fixtures.
+
+static const char *const build_release_skip[] = {".git", BUILD_CHANGELOG, "tests", "test.tspec", NULL};
+
 typedef enum BuildLogLevel {
   BUILD_LOG_TRACE,
   BUILD_LOG_DEBUG,
@@ -3060,11 +3064,17 @@ static WalkAction release_visit(void *data, const char *path, const DirEntry *en
   Release *ctx     = data;
   bool     changed = false;
 
-  if (strcmp(entry->name, ".git") == 0 || gitignore_matches(&ctx->ignore, entry->name)) {
+  for (const char *const *skip = build_release_skip; *skip != NULL; skip++) {
+    if (strcmp(entry->name, *skip) == 0) {
+      return WALK_SKIP;
+    }
+  }
+
+  if (gitignore_matches(&ctx->ignore, entry->name)) {
     return WALK_SKIP;
   }
 
-  if (!entry->file || strcmp(path, "." PATH_SEP BUILD_CHANGELOG) == 0 || !is_text_file(path)) {
+  if (!entry->file || !is_text_file(path)) {
     return WALK_NEXT;
   }
 
@@ -3219,7 +3229,7 @@ int main(int argc, char **argv) {
           optly_flag_string("version", .shortname = 'v', .description = "Exact new version X.Y.Z (wins over --bump)"),
           optly_flag_bool("force", .shortname = 'f', .description = "Apply all vX.Y.Z replacements without prompting")
         ),
-        .usage_pre  = "Note: Version replacements does not accure in files/dirs that are in .gitignore",
+        .usage_pre  = "Files and directories in .gitignore or build_release_skip (top of build.c) are skipped.",
         .usage_post = "After a successful release:\n"
                       "  git commit -am 'chore: version bumped to vX.Y.Z'\n"
                       "  git tag vX.Y.Z\n"
