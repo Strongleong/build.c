@@ -1032,10 +1032,14 @@ static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_c
 #define EXE_SUFFIX        ".exe"
 #define BUILD_SELF_TEMP   ".\\build.new.exe"
 #define BUILD_SELF_BINARY ".\\build.exe"
+#define NULL_DEVICE       "NUL"
+#define popen             _popen
+#define pclose            _pclose
 #else
 #define PATH_SEP          "/"
 #define EXE_SUFFIX        ""
 #define BUILD_SELF_BINARY "./build"
+#define NULL_DEVICE       "/dev/null"
 #endif
 
 typedef enum FsType {
@@ -2491,7 +2495,7 @@ static bool write_file(const BuildOptions *options, const char *filename, const 
 
 #define WRITE_FILE(options_, filename_, data_) write_file((options_), (filename_), (data_), sizeof(data_) - 1)
 
-static bool bootstrap(const BuildOptions *options, const char *proj_name, bool is_stb) {
+static bool bootstrap(const BuildOptions *options, const char *proj_name, const char *github, bool is_stb) {
   static const char license[] =
     "------------------------------------------------------------------------------\n"
     "This software is available under 2 licenses -- choose whichever you prefer.\n"
@@ -2828,6 +2832,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, bool i
     "/*\n";
 
   const char *user = getenv("USER") != NULL ? getenv("USER") : getenv("USERNAME");
+  const char *github_from = github != NULL ? NULL : "git remote 'origin'";
+  char        remote[BUILD_NAME_MAX] = "";
 
   char   upper[BUILD_NAME_MAX] = "";
   char   year[8];
@@ -2854,9 +2860,31 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, bool i
   }
 
   user = user != NULL ? user : "unknown";
+
+  if (github == NULL) {
+    FILE       *git  = popen("git remote get-url origin 2>" NULL_DEVICE, "r");
+    const char *host = git != NULL && fgets(remote, sizeof(remote), git) != NULL ? strstr(remote, "github.com") : NULL;
+
+    if (git != NULL) {
+      pclose(git);
+    }
+
+    // NOTE: The owner follows "github.com/" (https, ssh://) or "github.com:" (scp-like git@ URLs).
+    if (host != NULL && (host[10] == '/' || host[10] == ':')) {
+      memmove(remote, host + 11, strlen(host + 11) + 1);
+      remote[strcspn(remote, "/\r\n")] = '\0';
+      github = remote;
+    }
+  }
+
+  if (github == NULL || github[0] == '\0') {
+    github      = user;
+    github_from = "your system user name";
+  }
+
   strftime(year, sizeof(year), "%Y", localtime(&now));
   snprintf(license_text, sizeof(license_text), license, year, user);
-  snprintf(readme_text, sizeof(readme_text), readme, proj_name, user, proj_name, user, proj_name, user, proj_name, user, proj_name);
+  snprintf(readme_text, sizeof(readme_text), readme, proj_name, github, proj_name, github, proj_name, github, proj_name, github, proj_name);
   snprintf(main_text, sizeof(main_text), "%s", main);
   snprintf(clangd_text, sizeof(clangd_text), "%s", clangd);
 
@@ -2894,6 +2922,10 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, bool i
 
   if (!options->silent && !is_fs("LICENSE", FS_EXISTS)) {
     LOG_INFO("Copyright holder is '%s' (your system user name), fix LICENSE:%zu if that is wrong", user, copyright_line);
+  }
+
+  if (!options->silent && github_from != NULL && !is_fs("README.md", FS_EXISTS)) {
+    LOG_INFO("GitHub user in README.md badges is '%s' (from %s), pass --github <user> if that is wrong", github, github_from);
   }
 
   if (!options->silent && is_stb && !is_fs(lib_path, FS_EXISTS)) {
@@ -3374,6 +3406,7 @@ int main(int argc, char **argv) {
         .description = "Bootstrap empty fresh project",
         .flags       = optly_flags(
           optly_flag_string("name", 'n', "Name of your project", .required = true, .value.as_string = NULL),
+          optly_flag_string("github", 'g', "GitHub user for the README badges (default: owner of git remote 'origin', then your system user name)", .value.as_string = NULL),
           optly_flag_bool("stblib", 'l', "If your project is STB-style library add this to generate basic lib.h template and .clangd settings for it")
         )
       ),
@@ -3446,7 +3479,7 @@ int main(int argc, char **argv) {
     }
 
     if (optly_is_command(subcommand, "bootstrap")) {
-      return bootstrap(&options, optly_flag_value_string(subcommand, "name"), optly_flag_value_bool(subcommand, "stblib")) ? 0 : 1;
+      return bootstrap(&options, optly_flag_value_string(subcommand, "name"), optly_flag_value_string(subcommand, "github"), optly_flag_value_bool(subcommand, "stblib")) ? 0 : 1;
     }
 
     if (optly_is_command(subcommand, "release")) {
