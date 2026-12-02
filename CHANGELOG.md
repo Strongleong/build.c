@@ -2,6 +2,10 @@
 
 ## Upcoming
 
+### Changed
+
+- `bootstrap` subcommand now generates .gitignore with `**/.side_effects`
+
 ### Fixed
 
 - `.gitignore` entries starting with `**/` are honoured instead of being

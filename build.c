@@ -2745,10 +2745,10 @@ static bool bootstrap(const BuildOptions *options) {
     "}\n";
 
   static const char gitignore[] =
-    "out\n"
-    "out/*\n"
-    "build\n"
-    "compile_commands.json\n";
+    "/out\n"
+    "/build\n"
+    "/compile_commands.json\n"
+    "**/.side_effects/\n";
 
   return ensure_dir(options, "src") &&
          ensure_dir(options, ".github") &&
