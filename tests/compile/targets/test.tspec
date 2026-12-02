@@ -11,8 +11,8 @@ cc
 :blob args 29
 -r -c cc -o .side_effects/out
 :int return 0
-:blob stdout_contains 82
-[90;20m[BUILD][0m [36;20mINFO[0m    Would create directory: .side_effects/out
+:blob stdout_contains 58
+[BUILD] INFO    Would create directory: .side_effects/out
 
 :blob stdout_contains 114
 + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
@@ -26,8 +26,8 @@ cc
 :blob stdout_contains 76
 + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out/app
 
-:blob stdout_contains 71
-[90;20m[BUILD][0m [36;20mINFO[0m    Build completed (4 targets) in 
+:blob stdout_contains 47
+[BUILD] INFO    Build completed (4 targets) in 
 
 :test debug_uses_thread_sanitizer
 :command compile
@@ -130,11 +130,11 @@ cc
 :blob args 32
 -r -v -c cc -o .side_effects/out
 :int return 0
-:blob stdout_contains 58
-[90;20m[BUILD][0m [90;20mVERBOSE[0m Building core (C)
+:blob stdout_contains 34
+[BUILD] VERBOSE Building core (C)
 
-:blob stdout_contains 76
-[90;20m[BUILD][0m [90;20mVERBOSE[0m Read 1 flag(s) from src/build.flags
+:blob stdout_contains 52
+[BUILD] VERBOSE Read 1 flag(s) from src/build.flags
 
 
 :test debug_shows_debug
@@ -150,14 +150,14 @@ cc
 :blob args 38
 -r -l debug -c cc -o .side_effects/out
 :int return 0
-:blob stdout_contains 67
-[90;20m[BUILD][0m [90;20mDEBUG[0m   Found source src/net/net.c
+:blob stdout_contains 43
+[BUILD] DEBUG   Found source src/net/net.c
 
-:blob stdout_contains 63
-[90;20m[BUILD][0m [90;20mDEBUG[0m   Registered target core
+:blob stdout_contains 39
+[BUILD] DEBUG   Registered target core
 
-:blob stdout_contains 81
-[90;20m[BUILD][0m [90;20mDEBUG[0m   No flags file examples/multi/build.flags
+:blob stdout_contains 57
+[BUILD] DEBUG   No flags file examples/multi/build.flags
 
 
 :test trace_shows_function_calls
@@ -173,11 +173,11 @@ cc
 :blob args 38
 -r -l trace -c cc -o .side_effects/out
 :int return 0
-:blob stdout_contains 64
-[90;20m[BUILD][0m [90;20mTRACE[0m   register_target("core")
+:blob stdout_contains 40
+[BUILD] TRACE   register_target("core")
 
-:blob stdout_contains 70
-[90;20m[BUILD][0m [90;20mTRACE[0m   read_flags("src/build.flags", 
+:blob stdout_contains 46
+[BUILD] TRACE   read_flags("src/build.flags", 
 
 :test log_level_must_be_known
 :command compile
@@ -192,8 +192,8 @@ cc
 :blob args 7
 -l loud
 :int return 2
-:blob stderr 82
-[90;20m[BUILD][0m [31;20mERROR[0m   Invalid enum value 'loud' for --log-level
+:blob stderr 58
+[BUILD] ERROR   Invalid enum value 'loud' for --log-level
 
 
 :test real_build_applies_flags_files

@@ -11,6 +11,6 @@ cc
 :blob args 19
 -r release -b patch
 :int return 1
-:blob stderr 83
-[90;20m[BUILD][0m [31;20mERROR[0m   CHANGELOG.md must start with '# Changelog'
+:blob stderr 59
+[BUILD] ERROR   CHANGELOG.md must start with '# Changelog'
 
