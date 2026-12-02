@@ -2834,7 +2834,7 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, bool i
   char   license_text[sizeof(license) + BUILD_NAME_MAX];
   char   main_text[sizeof(main_lib) + 3 * BUILD_NAME_MAX];
   char   clangd_text[sizeof(clangd) + sizeof(clangd_lib) + 2 * BUILD_NAME_MAX];
-  char   readme_text[sizeof(readme) * BUILD_NAME_MAX * 5];
+  char   readme_text[sizeof(readme) + 9 * BUILD_NAME_MAX];
   char   lib_path[BUILD_NAME_MAX + 2];
   char   lib_text[sizeof(lib_h) + 32 * BUILD_NAME_MAX + sizeof(license_text) + 4];
   size_t lib_len = 0;
@@ -2843,7 +2843,12 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, bool i
 
   time_t now = time(NULL);
 
-  if (is_stb && (strlen(proj_name) >= BUILD_NAME_MAX || proj_name[strspn(proj_name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")] != '\0')) {
+  if (strlen(proj_name) >= BUILD_NAME_MAX) {
+    LOG_ERROR("Project name is too long: %s", proj_name);
+    return false;
+  }
+
+  if (is_stb && proj_name[strspn(proj_name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")] != '\0') {
     LOG_ERROR("Library name must be a valid C identifier: %s", proj_name);
     return false;
   }
