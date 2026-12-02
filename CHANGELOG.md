@@ -2,6 +2,11 @@
 
 ## Upcoming
 
+### Added
+
+- Bootstrap's CD workflow can be started manually; it then releases the latest
+  `v*` tag reachable from the branch.
+
 ## v1.0.0
 
 ### Added
