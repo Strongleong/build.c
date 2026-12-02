@@ -2,6 +2,8 @@
 
 ## Upcoming
 
+## v1.1.0
+
 ### Added
 
 - `bootstrap -l <name>` (`--stblib`) scaffolds an stb-style single header
