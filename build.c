@@ -123,6 +123,9 @@ static const char *const build_msvc_include_flags[] = {"/I.", "/I./libs", NULL};
 
 // CHANGEME: Names `release` never touches at any depth, on top of .gitignore. "tests" and "test.tspec" keep it out of the test fixtures.
 
+// start of logging
+// Logcie is too much for this
+
 static const char *const build_release_skip[] = {".git", BUILD_CHANGELOG, "tests", "test.tspec", NULL};
 
 typedef enum BuildLogLevel {
@@ -147,7 +150,16 @@ static const char *const build_log_levels[] = {
   "\x1b[31;1mFATAL\x1b[0m"
 };
 
+// NOTE: Names for --log-level, in BuildLogLevel order.
+static const char *const build_log_level_names[] = {"trace", "debug", "verbose", "info", "warn", "error", "fatal"};
+
+static BuildLogLevel build_log_min_level = BUILD_LOG_INFO;
+
 static void build_log(BuildLogLevel level, const char *format, ...) {
+  if (level < build_log_min_level) {
+    return;
+  }
+
   FILE *stream = level >= BUILD_LOG_WARN ? stderr : stdout;
 
   fprintf(stream, "\x1b[90;20m[BUILD]\x1b[0m %-20s", build_log_levels[level]);
@@ -168,6 +180,11 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
 #define LOG_WARN(...)    build_log(BUILD_LOG_WARN, __VA_ARGS__)
 #define LOG_ERROR(...)   build_log(BUILD_LOG_ERROR, __VA_ARGS__)
 #define LOG_FATAL(...)   build_log(BUILD_LOG_FATAL, __VA_ARGS__)
+
+// NOTE: %s must not get NULL; optional strings go through this.
+#define LOG_STR(s) ((s) != NULL ? (s) : "(null)")
+
+// end of logging
 
 // start of optly.h (https://github.com/strongleong/optly)
 #define OPTLY_MAX_POSITIONALS    64
@@ -1055,6 +1072,8 @@ typedef struct DirEntry {
 } DirEntry;
 
 static bool is_fs(const char *path, FsType type) {
+  LOG_TRACE("is_fs(\"%s\", %d)", path, type);
+
 #ifdef _WIN32
   DWORD attributes = GetFileAttributesA(path);
 
@@ -1091,6 +1110,8 @@ static bool is_fs(const char *path, FsType type) {
 }
 
 static int make_dir(const char *path) {
+  LOG_TRACE("make_dir(\"%s\")", path);
+
 #ifdef _WIN32
   return _mkdir(path);
 #else
@@ -1099,6 +1120,8 @@ static int make_dir(const char *path) {
 }
 
 static int process_run(char *const argv[]) {
+  LOG_TRACE("process_run(%p)", (void *)argv);
+
   fflush(stdout);
   fflush(stderr);
 
@@ -1146,6 +1169,8 @@ static int process_run(char *const argv[]) {
 }
 
 static bool process_exec(const char *path, char **argv) {
+  LOG_TRACE("process_exec(\"%s\", %p)", path, (void *)argv);
+
 #ifdef _WIN32
   argv[0] = (char *)path;
   _execvp(path, (const char *const *)argv);
@@ -1158,6 +1183,8 @@ static bool process_exec(const char *path, char **argv) {
 }
 
 static const char *self_rebuild_output(const char *running_binary) {
+  LOG_TRACE("self_rebuild_output(\"%s\")", running_binary);
+
 #ifdef _WIN32
   const char *base  = strrchr(running_binary, '\\');
   const char *slash = strrchr(running_binary, '/');
@@ -1179,6 +1206,8 @@ static const char *self_rebuild_output(const char *running_binary) {
 }
 
 static bool process_replace_self(const char *path, int argc, char **argv) {
+  LOG_TRACE("process_replace_self(\"%s\", %d, %p)", path, argc, (void *)argv);
+
 #ifdef _WIN32
   char *restart_argv[BUILD_MAX_ARGS];
 
@@ -1222,6 +1251,8 @@ static double timer_now(void) {
 }
 
 static int compare_file_times(const char *source, const char *binary) {
+  LOG_TRACE("compare_file_times(\"%s\", \"%s\")", source, binary);
+
 #ifdef _WIN32
   WIN32_FILE_ATTRIBUTE_DATA source_data;
   WIN32_FILE_ATTRIBUTE_DATA binary_data;
@@ -1270,6 +1301,8 @@ static int compare_file_times(const char *source, const char *binary) {
 }
 
 static bool copy_file_mtime(const char *source, const char *destination) {
+  LOG_TRACE("copy_file_mtime(\"%s\", \"%s\")", source, destination);
+
 #ifdef _WIN32
   WIN32_FILE_ATTRIBUTE_DATA source_data;
 
@@ -1309,6 +1342,8 @@ static bool copy_file_mtime(const char *source, const char *destination) {
 }
 
 static const char *debug_sanitizer(bool thread_sanitizer) {
+  LOG_TRACE("debug_sanitizer(%s)", thread_sanitizer ? "true" : "false");
+
 #ifdef _WIN32
   (void)thread_sanitizer;
   return NULL;
@@ -1318,6 +1353,8 @@ static const char *debug_sanitizer(bool thread_sanitizer) {
 }
 
 static bool path_join(char *out, size_t cap, const char *left, const char *right) {
+  LOG_TRACE("path_join(%p, %zu, \"%s\", \"%s\")", (void *)out, cap, left, right);
+
   size_t      len       = strlen(left);
   const char *separator = PATH_SEP;
 
@@ -1330,6 +1367,8 @@ static bool path_join(char *out, size_t cap, const char *left, const char *right
 }
 
 static int list_dir(const char *path, DirEntry *entries) {
+  LOG_TRACE("list_dir(\"%s\", %p)", path, (void *)entries);
+
   int count = 0;
 
 #ifdef _WIN32
@@ -1467,7 +1506,6 @@ typedef struct BuildOptions {
   const char *cxx;
   const char *outdir;
   bool        debug;
-  bool        silent;
   bool        dry_run;
   bool        thread_sanitizer;
 } BuildOptions;
@@ -1508,6 +1546,8 @@ static char   built_names[BUILD_MAX_TARGETS][BUILD_NAME_MAX];
 static size_t built_count;
 
 static bool command_add(BuildCommand *command, const char *arg) {
+  LOG_TRACE("command_add(%p, \"%s\")", (void *)command, LOG_STR(arg));
+
   if (command->count >= BUILD_MAX_ARGS - 1) {
     LOG_ERROR("Too many command arguments");
     return false;
@@ -1519,6 +1559,8 @@ static bool command_add(BuildCommand *command, const char *arg) {
 }
 
 static bool command_add_many(BuildCommand *command, const char *const *args) {
+  LOG_TRACE("command_add_many(%p, %p)", (void *)command, (void *)args);
+
   for (const char *const *arg = args; *arg != NULL; arg++) {
     if (!command_add(command, *arg)) {
       return false;
@@ -1529,6 +1571,8 @@ static bool command_add_many(BuildCommand *command, const char *const *args) {
 }
 
 static bool compiler_uses_msvc_options(const char *compiler) {
+  LOG_TRACE("compiler_uses_msvc_options(\"%s\")", compiler);
+
   const char *name = compiler;
 
   for (const char *p = compiler; *p; p++) {
@@ -1544,6 +1588,8 @@ static bool compiler_uses_msvc_options(const char *compiler) {
 }
 
 static bool build_command_gcc_clang(BuildCommand *command, const char *compiler, BuildLanguage language, const BuildOptions *options, const char *output, const char *const sources[]) {
+  LOG_TRACE("build_command_gcc_clang(%p, \"%s\", %d, %p, \"%s\", %p)", (void *)command, compiler, language, (void *)options, output, (void *)sources);
+
   const char *standard_flag =
     language == BUILD_CPP
       ? "-std=" BUILD_GCC_CLANG_CPP_STANDARD
@@ -1578,6 +1624,8 @@ static bool build_command_gcc_clang(BuildCommand *command, const char *compiler,
 }
 
 static bool build_command_msvc(BuildCommand *command, const char *compiler, BuildLanguage language, const BuildOptions *options, const char *output, const char *const sources[]) {
+  LOG_TRACE("build_command_msvc(%p, \"%s\", %d, %p, \"%s\", %p)", (void *)command, compiler, language, (void *)options, output, (void *)sources);
+
   const char *standard_flag = language == BUILD_CPP ? "/std:c++14" : "/std:c11";
 
   const char *const *optimization_flags =
@@ -1596,6 +1644,8 @@ static bool build_command_msvc(BuildCommand *command, const char *compiler, Buil
 }
 
 static bool build_command(BuildCommand *command, const char *compiler, BuildLanguage language, const BuildOptions *options, const char *output, const char *const sources[]) {
+  LOG_TRACE("build_command(%p, \"%s\", %d, %p, \"%s\", %p)", (void *)command, compiler, language, (void *)options, output, (void *)sources);
+
   if (compiler_uses_msvc_options(compiler)) {
     return build_command_msvc(command, compiler, language, options, output, sources);
   }
@@ -1604,6 +1654,8 @@ static bool build_command(BuildCommand *command, const char *compiler, BuildLang
 }
 
 static bool format_command(char *out, size_t cap, char *const argv[]) {
+  LOG_TRACE("format_command(%p, %zu, %p)", (void *)out, cap, (void *)argv);
+
   size_t len = 0;
 
   for (size_t i = 0; argv[i] != NULL; i++) {
@@ -1659,15 +1711,15 @@ static bool format_command(char *out, size_t cap, char *const argv[]) {
   return true;
 }
 
-static int run_command(char *const argv[], bool silent, bool dry_run) {
+static int run_command(char *const argv[], bool dry_run) {
+  LOG_TRACE("run_command(%p, %s)", (void *)argv, dry_run ? "true" : "false");
+
   char text[BUILD_COMMAND_MAX];
 
-  if (!silent || dry_run) {
-    if (format_command(text, sizeof(text), argv)) {
-      LOG_INFO("+ %s", text);
-    } else {
-      LOG_WARN("Command is too long to format for logging");
-    }
+  if (format_command(text, sizeof(text), argv)) {
+    LOG_INFO("+ %s", text);
+  } else {
+    LOG_WARN("Command is too long to format for logging");
   }
 
   if (dry_run) {
@@ -1675,6 +1727,8 @@ static int run_command(char *const argv[], bool silent, bool dry_run) {
   }
 
   int status = process_run(argv);
+
+  LOG_DEBUG("%s exited with status %d", argv[0], status);
 
   if (status != 0) {
     if (format_command(text, sizeof(text), argv)) {
@@ -1688,6 +1742,8 @@ static int run_command(char *const argv[], bool silent, bool dry_run) {
 }
 
 static bool ensure_dir(const BuildOptions *options, const char *path) {
+  LOG_TRACE("ensure_dir(%p, \"%s\")", (void *)options, path);
+
   if (is_fs(path, FS_DIR)) {
     return true;
   }
@@ -1698,10 +1754,7 @@ static bool ensure_dir(const BuildOptions *options, const char *path) {
   }
 
   if (options->dry_run) {
-    if (!options->silent) {
-      LOG_INFO("Would create directory: %s", path);
-    }
-
+    LOG_INFO("Would create directory: %s", path);
     return true;
   }
 
@@ -1710,14 +1763,13 @@ static bool ensure_dir(const BuildOptions *options, const char *path) {
     return false;
   }
 
-  if (!options->silent) {
-    LOG_INFO("Created directory: %s", path);
-  }
-
+  LOG_INFO("Created directory: %s", path);
   return true;
 }
 
 static bool register_target(const char *name) {
+  LOG_TRACE("register_target(\"%s\")", name);
+
   for (size_t i = 0; i < built_count; i++) {
     if (strcmp(built_names[i], name) == 0) {
       LOG_ERROR("Duplicate target name '%s'", name);
@@ -1732,14 +1784,18 @@ static bool register_target(const char *name) {
 
   strcpy(built_names[built_count], name);
   built_count++;
+  LOG_DEBUG("Registered target %s", name);
   return true;
 }
 
 static int read_flags(const char *path, char *storage, size_t cap, char **flags) {
+  LOG_TRACE("read_flags(\"%s\", %p, %zu, %p)", path, (void *)storage, cap, (void *)flags);
+
   FILE *file = fopen(path, "rb");
 
   if (file == NULL) {
     if (errno == ENOENT) {
+      LOG_DEBUG("No flags file %s", path);
       return 0;
     }
 
@@ -1771,13 +1827,18 @@ static int read_flags(const char *path, char *storage, size_t cap, char **flags)
     token          = strtok(NULL, " \t\r\n");
   }
 
+  LOG_VERBOSE("Read %d flag(s) from %s", count, path);
   return count;
 }
 
 static bool compile_sources(const BuildOptions *options, const char *output_name, BuildLanguage language, const char *const sources[], const char *const flags[], const char *flags_file) {
+  LOG_TRACE("compile_sources(%p, \"%s\", %d, %p, %p, \"%s\")", (void *)options, output_name, language, (void *)sources, (void *)flags, LOG_STR(flags_file));
+
   if (!register_target(output_name)) {
     return false;
   }
+
+  LOG_VERBOSE("Building %s (%s)", output_name, language == BUILD_CPP ? "C++" : "C");
 
   char output[BUILD_PATH_MAX];
 
@@ -1815,10 +1876,12 @@ static bool compile_sources(const BuildOptions *options, const char *output_name
     }
   }
 
-  return run_command(command.args, options->silent, options->dry_run) == 0;
+  return run_command(command.args, options->dry_run) == 0;
 }
 
 static bool source_language(const char *name, BuildLanguage *language) {
+  LOG_TRACE("source_language(\"%s\", %p)", name, (void *)language);
+
   const char *extension = strrchr(name, '.');
 
   if (extension == NULL) {
@@ -1876,6 +1939,8 @@ static bool line_complete(FILE *file, const char *line) {
 }
 
 static bool walk_dir(const char *dir, WalkFn *visit, void *data) {
+  LOG_TRACE("walk_dir(\"%s\", <visit>, %p)", dir, data);
+
   DirEntry  entries[BUILD_MAX_ENTRIES];
   ptrdiff_t listed = list_dir(dir, entries);
 
@@ -1885,6 +1950,7 @@ static bool walk_dir(const char *dir, WalkFn *visit, void *data) {
 
   size_t count = (size_t)listed;
 
+  LOG_DEBUG("Walking %s (%zu entries)", dir, count);
   qsort(entries, count, sizeof(entries[0]), compare_dir_entries);
 
   for (size_t i = 0; i < count; i++) {
@@ -1910,6 +1976,8 @@ static bool walk_dir(const char *dir, WalkFn *visit, void *data) {
 }
 
 static void gitignore_add(Gitignore *ignore, char *line) {
+  LOG_TRACE("gitignore_add(%p, %p)", (void *)ignore, (void *)line);
+
   size_t len = strcspn(line, "\r\n");
 
   while (len > 0 && (line[len - 1] == ' ' || line[len - 1] == '\t')) {
@@ -1940,6 +2008,7 @@ static void gitignore_add(Gitignore *ignore, char *line) {
   name[len] = '\0';
 
   if (len == 0 || len >= BUILD_NAME_MAX || strpbrk(name, "/*?[") != NULL) {
+    LOG_DEBUG("Skipping .gitignore pattern '%s': only plain names are supported", line);
     return;
   }
 
@@ -1950,10 +2019,13 @@ static void gitignore_add(Gitignore *ignore, char *line) {
 
   strcpy(ignore->names[ignore->count], name);
   ignore->count++;
+  LOG_DEBUG("Ignoring '%s'", name);
 }
 
 // NOTE: Keeps only plain-name entries; patterns with a path or a glob in the middle are dropped. A missing file is fine.
 static bool gitignore_load(Gitignore *ignore, const char *path) {
+  LOG_TRACE("gitignore_load(%p, \"%s\")", (void *)ignore, path);
+
   FILE *file = fopen(path, "rb");
   char  line[BUILD_LINE_MAX];
 
@@ -1961,6 +2033,7 @@ static bool gitignore_load(Gitignore *ignore, const char *path) {
 
   if (file == NULL) {
     if (errno == ENOENT) {
+      LOG_DEBUG("No %s", path);
       return true;
     }
 
@@ -1973,10 +2046,13 @@ static bool gitignore_load(Gitignore *ignore, const char *path) {
   }
 
   fclose(file);
+  LOG_VERBOSE("Loaded %zu entries from %s", ignore->count, path);
   return true;
 }
 
 static bool gitignore_matches(const Gitignore *ignore, const char *name) {
+  LOG_TRACE("gitignore_matches(%p, \"%s\")", (void *)ignore, name);
+
   for (size_t i = 0; i < ignore->count; i++) {
     if (strcmp(name, ignore->names[i]) == 0) {
       return true;
@@ -1987,6 +2063,8 @@ static bool gitignore_matches(const Gitignore *ignore, const char *name) {
 }
 
 static bool is_text_file(const char *path) {
+  LOG_TRACE("is_text_file(\"%s\")", path);
+
   FILE *file = fopen(path, "rb");
 
   if (file == NULL) {
@@ -2002,10 +2080,17 @@ static bool is_text_file(const char *path) {
   }
 
   fclose(file);
+
+  if (!text) {
+    LOG_DEBUG("%s has NUL bytes, treating it as binary", path);
+  }
+
   return text;
 }
 
 static bool copy_stream_to_file(FILE *from, const char *path) {
+  LOG_TRACE("copy_stream_to_file(%p, \"%s\")", (void *)from, path);
+
   FILE *to = fopen(path, "wb");
 
   if (to == NULL) {
@@ -2033,6 +2118,8 @@ static bool copy_stream_to_file(FILE *from, const char *path) {
 
 // NOTE: Lines longer than BUILD_LINE_MAX are copied untouched. The file is rewritten in place only when something changed.
 static bool edit_file_lines(const BuildOptions *options, const char *path, LineEditFn *edit, void *data, bool *changed) {
+  LOG_TRACE("edit_file_lines(%p, \"%s\", <edit>, %p, %p)", (void *)options, path, data, (void *)changed);
+
   FILE *in  = fopen(path, "rb");
   FILE *out = tmpfile();
 
@@ -2076,12 +2163,13 @@ static bool edit_file_lines(const BuildOptions *options, const char *path, LineE
 
   fclose(in);
 
-  if (ok && *changed && options->dry_run && !options->silent) {
+  if (ok && *changed && options->dry_run) {
     LOG_INFO("Would update %s", path);
   }
 
   if (ok && *changed && !options->dry_run) {
     ok = copy_stream_to_file(out, path);
+    LOG_VERBOSE("Updated %s", path);
   }
 
   fclose(out);
@@ -2090,6 +2178,8 @@ static bool edit_file_lines(const BuildOptions *options, const char *path, LineE
 
 // NOTE: Accepts "X.Y.Z" or "vX.Y.Z" followed only by whitespace.
 static bool version_parse(const char *text, uint16_t version[3]) {
+  LOG_TRACE("version_parse(%p, %p)", (void *)text, (void *)version);
+
   uint16_t    parsed[3];
   const char *p = text[0] == 'v' ? text + 1 : text;
 
@@ -2125,11 +2215,15 @@ static bool version_parse(const char *text, uint16_t version[3]) {
 }
 
 static void version_format(char *out, const uint16_t version[3]) {
+  LOG_TRACE("version_format(%p, %u.%u.%u)", (void *)out, version[0], version[1], version[2]);
+
   snprintf(out, BUILD_VERSION_TAG_MAX, "v%u.%u.%u", version[0], version[1], version[2]);
 }
 
 // NOTE: Finds the first '## vX.Y.Z' heading; `version` is left untouched when there is none.
 static bool changelog_version(const char *path, uint16_t version[3]) {
+  LOG_TRACE("changelog_version(\"%s\", %p)", path, (void *)version);
+
   FILE *file = fopen(path, "rb");
 
   if (file == NULL) {
@@ -2148,11 +2242,18 @@ static bool changelog_version(const char *path, uint16_t version[3]) {
   }
 
   fclose(file);
+
+  if (found) {
+    LOG_DEBUG("First version heading in %s is v%u.%u.%u", path, version[0], version[1], version[2]);
+  }
+
   return found;
 }
 
-// NOTE: Adds "./build" with the compiler, outdir, debug, silent and sanitizer options; --dry-run is up to run_command().
+// NOTE: Adds "./build" with the compiler, outdir, debug, log level and sanitizer options; --dry-run is up to run_command().
 static bool command_add_self(BuildCommand *command, const BuildOptions *options) {
+  LOG_TRACE("command_add_self(%p, %p)", (void *)command, (void *)options);
+
   if (
     !command_add(command, BUILD_SELF_BINARY) ||
     !command_add(command, "-c") ||
@@ -2169,7 +2270,7 @@ static bool command_add_self(BuildCommand *command, const BuildOptions *options)
     return false;
   }
 
-  if (options->silent && !command_add(command, "-s")) {
+  if (build_log_min_level != BUILD_LOG_INFO && (!command_add(command, "-l") || !command_add(command, build_log_level_names[build_log_min_level]))) {
     return false;
   }
 
@@ -2178,6 +2279,8 @@ static bool command_add_self(BuildCommand *command, const BuildOptions *options)
 
 /* Basic building blocks for custom build functions. */
 bool build_sources_add_file(BuildSources *sources, const char *source_file) {
+  LOG_TRACE("build_sources_add_file(%p, \"%s\")", (void *)sources, source_file);
+
   BuildLanguage language;
 
   if (!is_fs(source_file, FS_FILE) || !source_language(source_file, &language)) {
@@ -2196,10 +2299,13 @@ bool build_sources_add_file(BuildSources *sources, const char *source_file) {
   sources->items[sources->count] = NULL;
   sources->has_c                 = sources->has_c || language == BUILD_C;
   sources->has_cpp               = sources->has_cpp || language == BUILD_CPP;
+  LOG_DEBUG("Found source %s", source_file);
   return true;
 }
 
 static WalkAction build_sources_visit(void *data, const char *path, const DirEntry *entry) {
+  LOG_TRACE("build_sources_visit(%p, \"%s\", %p)", data, path, (void *)entry);
+
   BuildLanguage language;
 
   if (entry->file && source_language(entry->name, &language) && !build_sources_add_file(data, path)) {
@@ -2210,9 +2316,13 @@ static WalkAction build_sources_visit(void *data, const char *path, const DirEnt
 }
 
 bool build_sources_add_dir(BuildSources *sources, const char *source_dir) {
+  LOG_TRACE("build_sources_add_dir(%p, \"%s\")", (void *)sources, source_dir);
+
   return walk_dir(source_dir, build_sources_visit, sources);
 }
 static bool build_sources_language(const BuildSources *sources, const char *directory, BuildLanguage *language) {
+  LOG_TRACE("build_sources_language(%p, \"%s\", %p)", (void *)sources, directory, (void *)language);
+
   if (sources->has_c && sources->has_cpp) {
     LOG_ERROR("Mixed C and C++ sources in %s; split them into separate targets", directory);
     return false;
@@ -2223,6 +2333,8 @@ static bool build_sources_language(const BuildSources *sources, const char *dire
 }
 
 bool build_target(const BuildOptions *options, const char *output_name, const BuildSources *sources, const char *const flags[], const char *flags_file) {
+  LOG_TRACE("build_target(%p, \"%s\", %p, %p, \"%s\")", (void *)options, output_name, (void *)sources, (void *)flags, LOG_STR(flags_file));
+
   if (sources == NULL || sources->count == 0) {
     LOG_ERROR("No source files for target %s", output_name);
     return false;
@@ -2238,6 +2350,8 @@ bool build_target(const BuildOptions *options, const char *output_name, const Bu
 }
 
 static bool strip_extension(char *out, size_t cap, const char *name) {
+  LOG_TRACE("strip_extension(%p, %zu, \"%s\")", (void *)out, cap, name);
+
   const char *dot = strrchr(name, '.');
 
   if (dot == NULL || dot == name) {
@@ -2256,6 +2370,8 @@ static bool strip_extension(char *out, size_t cap, const char *name) {
 }
 
 static const char *path_basename(const char *path) {
+  LOG_TRACE("path_basename(\"%s\")", path);
+
   const char *slash     = strrchr(path, '/');
   const char *backslash = strrchr(path, '\\');
 
@@ -2267,11 +2383,15 @@ static const char *path_basename(const char *path) {
 }
 
 static bool make_output_name(char *out, size_t cap, const char *name, const char *suffix) {
+  LOG_TRACE("make_output_name(%p, %zu, \"%s\", \"%s\")", (void *)out, cap, name, LOG_STR(suffix));
+
   int n = snprintf(out, cap, "%s%s", name, suffix == NULL ? EXE_SUFFIX : suffix);
   return n >= 0 && (size_t)n < cap;
 }
 
 static bool make_source_flags_file(char *out, size_t cap, const char *source_file) {
+  LOG_TRACE("make_source_flags_file(%p, %zu, \"%s\")", (void *)out, cap, source_file);
+
   const char *dot = strrchr(source_file, '.');
 
   if (dot == NULL) {
@@ -2283,6 +2403,8 @@ static bool make_source_flags_file(char *out, size_t cap, const char *source_fil
 }
 
 bool build_dir_impl(const BuildOptions *options, const BuildDirParams params) {
+  LOG_TRACE("build_dir_impl(%p, {\"%s\", \"%s\", %p})", (void *)options, params.source_dir, params.output_name, (void *)params.flags);
+
   if (!is_fs(params.source_dir, FS_DIR)) {
     LOG_ERROR("Source directory does not exist: %s", params.source_dir);
     return false;
@@ -2323,6 +2445,8 @@ bool build_dir_impl(const BuildOptions *options, const BuildDirParams params) {
 }
 
 bool build_file_impl(const BuildOptions *options, const BuildFileParams params) {
+  LOG_TRACE("build_file_impl(%p, {\"%s\", \"%s\", %p})", (void *)options, params.source_file, LOG_STR(params.suffix), (void *)params.flags);
+
   BuildSources sources = {0};
 
   if (!build_sources_add_file(&sources, params.source_file)) {
@@ -2348,6 +2472,8 @@ bool build_file_impl(const BuildOptions *options, const BuildFileParams params) 
 }
 
 bool build_children_impl(const BuildOptions *options, const BuildChildrenParams params) {
+  LOG_TRACE("build_children_impl(%p, {\"%s\", \"%s\", %p})", (void *)options, params.source_dir, LOG_STR(params.suffix), (void *)params.flags);
+
   if (!is_fs(params.source_dir, FS_DIR)) {
     return true;
   }
@@ -2404,6 +2530,7 @@ bool build_children_impl(const BuildOptions *options, const BuildChildrenParams 
       BuildLanguage language;
 
       if (!source_language(entries[i].name, &language)) {
+        LOG_DEBUG("Skipping %s: not a source file", path);
         continue;
       }
 
@@ -2417,6 +2544,8 @@ bool build_children_impl(const BuildOptions *options, const BuildChildrenParams 
 }
 
 static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) {
+  LOG_TRACE("run_tests(%p, %p)", (void *)options, (void *)tests_command);
+
   if (!is_fs("tests", FS_DIR)) {
     LOG_ERROR("No tests/ directory in the project root");
     return false;
@@ -2425,6 +2554,8 @@ static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) 
   const char      *runner  = optly_flag_value_string(tests_command, "tspec-runner");
   OptlyPositional *targets = optly_get_positional(tests_command, "target");
   BuildCommand     command = {0};
+
+  LOG_VERBOSE("Running tests in tests/ with %s", runner);
 
   if (!command_add(&command, runner) || !command_add(&command, "tests")) {
     return false;
@@ -2438,25 +2569,21 @@ static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) 
     }
   }
 
-  return run_command(command.args, options->silent, options->dry_run) == 0;
+  return run_command(command.args, options->dry_run) == 0;
 }
 
 static bool write_file(const BuildOptions *options, const char *filename, const char *data, size_t size) {
+  LOG_TRACE("write_file(%p, \"%s\", %p, %zu)", (void *)options, filename, (void *)data, size);
+
   LOG_VERBOSE("Writing file %s...", filename);
 
   if (is_fs(filename, FS_FILE)) {
-    if (!options->silent) {
-      LOG_INFO("Skipping existing file: %s", filename);
-    }
-
+    LOG_INFO("Skipping existing file: %s", filename);
     return true;
   }
 
   if (options->dry_run) {
-    if (!options->silent) {
-      LOG_INFO("Would create file: %s", filename);
-    }
-
+    LOG_INFO("Would create file: %s", filename);
     return true;
   }
 
@@ -2486,16 +2613,15 @@ static bool write_file(const BuildOptions *options, const char *filename, const 
     return false;
   }
 
-  if (!options->silent) {
-    LOG_INFO("Created %s", filename);
-  }
-
+  LOG_INFO("Created %s", filename);
   return true;
 }
 
 #define WRITE_FILE(options_, filename_, data_) write_file((options_), (filename_), (data_), sizeof(data_) - 1)
 
 static bool bootstrap(const BuildOptions *options, const char *proj_name, const char *github, bool is_stb) {
+  LOG_TRACE("bootstrap(%p, \"%s\", \"%s\", %s)", (void *)options, LOG_STR(proj_name), LOG_STR(github), is_stb ? "true" : "false");
+
   static const char license[] =
     "------------------------------------------------------------------------------\n"
     "This software is available under 2 licenses -- choose whichever you prefer.\n"
@@ -2831,8 +2957,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "\n"
     "/*\n";
 
-  const char *user = getenv("USER") != NULL ? getenv("USER") : getenv("USERNAME");
-  const char *github_from = github != NULL ? NULL : "git remote 'origin'";
+  const char *user                   = getenv("USER") != NULL ? getenv("USER") : getenv("USERNAME");
+  const char *github_from            = github != NULL ? NULL : "git remote 'origin'";
   char        remote[BUILD_NAME_MAX] = "";
 
   char   upper[BUILD_NAME_MAX] = "";
@@ -2843,7 +2969,7 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
   char   readme_text[sizeof(readme) + 9 * BUILD_NAME_MAX];
   char   lib_path[BUILD_NAME_MAX + 2];
   char   lib_text[sizeof(lib_h) + 32 * BUILD_NAME_MAX + sizeof(license_text) + 4];
-  size_t lib_len = 0;
+  size_t lib_len        = 0;
   size_t copyright_line = 1;
   size_t lib_h_lines    = 0;
 
@@ -2873,7 +2999,7 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     if (host != NULL && (host[10] == '/' || host[10] == ':')) {
       memmove(remote, host + 11, strlen(host + 11) + 1);
       remote[strcspn(remote, "/\r\n")] = '\0';
-      github = remote;
+      github                           = remote;
     }
   }
 
@@ -2920,15 +3046,15 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     }
   }
 
-  if (!options->silent && !is_fs("LICENSE", FS_EXISTS)) {
+  if (!is_fs("LICENSE", FS_EXISTS)) {
     LOG_INFO("Copyright holder is '%s' (your system user name), fix LICENSE:%zu if that is wrong", user, copyright_line);
   }
 
-  if (!options->silent && github_from != NULL && !is_fs("README.md", FS_EXISTS)) {
+  if (github_from != NULL && !is_fs("README.md", FS_EXISTS)) {
     LOG_INFO("GitHub user in README.md badges is '%s' (from %s), pass --github <user> if that is wrong", github, github_from);
   }
 
-  if (!options->silent && is_stb && !is_fs(lib_path, FS_EXISTS)) {
+  if (is_stb && !is_fs(lib_path, FS_EXISTS)) {
     LOG_INFO("Same copyright line is in %s:%zu", lib_path, lib_h_lines + copyright_line);
   }
 
@@ -2949,6 +3075,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
 }
 
 static bool release_is_newer(const uint16_t a[3], const uint16_t b[3]) {
+  LOG_TRACE("release_is_newer(%u.%u.%u, %u.%u.%u)", a[0], a[1], a[2], b[0], b[1], b[2]);
+
   for (size_t i = 0; i < 3; i++) {
     if (a[i] != b[i]) {
       return a[i] > b[i];
@@ -2959,6 +3087,8 @@ static bool release_is_newer(const uint16_t a[3], const uint16_t b[3]) {
 }
 
 static bool release_bump(uint16_t version[3], const char *bump) {
+  LOG_TRACE("release_bump(%u.%u.%u, \"%s\")", version[0], version[1], version[2], LOG_STR(bump));
+
   const char *const parts[] = {"major", "minor", "patch"};
 
   for (size_t i = 0; i < 3; i++) {
@@ -2979,6 +3109,8 @@ static bool release_bump(uint16_t version[3], const char *bump) {
 }
 
 static bool release_next_version(const uint16_t current[3], const char *bump, const char *version, uint16_t next[3]) {
+  LOG_TRACE("release_next_version(%u.%u.%u, \"%s\", \"%s\", %p)", current[0], current[1], current[2], LOG_STR(bump), LOG_STR(version), (void *)next);
+
   memcpy(next, current, 3 * sizeof(next[0]));
 
   if (version != NULL && version[0] != '\0') {
@@ -3005,6 +3137,8 @@ static bool release_next_version(const uint16_t current[3], const char *bump, co
 }
 
 static bool release_check_changelog(void) {
+  LOG_TRACE("release_check_changelog()");
+
   FILE *file = fopen(BUILD_CHANGELOG, "rb");
 
   if (file == NULL) {
@@ -3080,6 +3214,8 @@ static bool release_check_changelog(void) {
 }
 
 static bool release_insert_heading(void *data, const char *path, size_t line_no, char *line) {
+  LOG_TRACE("release_insert_heading(%p, \"%s\", %zu, %p)", data, path, line_no, (void *)line);
+
   const Release *ctx = data;
 
   (void)path;
@@ -3097,6 +3233,8 @@ static bool release_insert_heading(void *data, const char *path, size_t line_no,
 
 // NOTE: Rewrites `#define <IDENT>_VERSION_{MAJOR,MINOR,PATCH,RELEASE} <digits>`; RELEASE receives the patch number.
 static bool release_apply_define(char *line, const uint16_t version[3]) {
+  LOG_TRACE("release_apply_define(%p, %u.%u.%u)", (void *)line, version[0], version[1], version[2]);
+
   const char *const suffixes[] = {"_VERSION_MAJOR", "_VERSION_MINOR", "_VERSION_PATCH", "_VERSION_RELEASE"};
 
   size_t pos = strspn(line, " \t");
@@ -3170,6 +3308,8 @@ static bool release_tag_at(const char *line, size_t pos, const char *tag) {
 }
 
 static bool release_replace_tag(const Release *ctx, const char *line, char *out) {
+  LOG_TRACE("release_replace_tag(%p, %p, %p)", (void *)ctx, (void *)line, (void *)out);
+
   size_t written  = 0;
   size_t pos      = 0;
   bool   replaced = false;
@@ -3200,12 +3340,16 @@ static bool release_replace_tag(const Release *ctx, const char *line, char *out)
 }
 
 static void release_print_line(const char *prefix, const char *line) {
+  LOG_TRACE("release_print_line(\"%s\", %p)", prefix, (void *)line);
+
   fputs(prefix, stdout);
   fwrite(line, 1, strcspn(line, "\r\n"), stdout);
   fputc('\n', stdout);
 }
 
 static bool release_confirm(const Release *ctx, const char *path, size_t line_no, const char *before, const char *after) {
+  LOG_TRACE("release_confirm(%p, \"%s\", %zu, %p, %p)", (void *)ctx, path, line_no, (void *)before, (void *)after);
+
   if (ctx->force) {
     return true;
   }
@@ -3232,9 +3376,15 @@ static bool release_confirm(const Release *ctx, const char *path, size_t line_no
 }
 
 static bool release_update_line(void *data, const char *path, size_t line_no, char *line) {
+  LOG_TRACE("release_update_line(%p, \"%s\", %zu, %p)", data, path, line_no, (void *)line);
+
   const Release *ctx = data;
   char           replaced[BUILD_LINE_MAX];
   bool           changed = release_apply_define(line, ctx->version);
+
+  if (changed) {
+    LOG_VERBOSE("%s:%zu: updated a version #define", path, line_no);
+  }
 
   if (release_replace_tag(ctx, line, replaced) && release_confirm(ctx, path, line_no, line, replaced)) {
     strcpy(line, replaced);
@@ -3245,16 +3395,20 @@ static bool release_update_line(void *data, const char *path, size_t line_no, ch
 }
 
 static WalkAction release_visit(void *data, const char *path, const DirEntry *entry) {
+  LOG_TRACE("release_visit(%p, \"%s\", %p)", data, path, (void *)entry);
+
   Release *ctx     = data;
   bool     changed = false;
 
   for (const char *const *skip = build_release_skip; *skip != NULL; skip++) {
     if (strcmp(entry->name, *skip) == 0) {
+      LOG_DEBUG("Skipping %s (build_release_skip)", path);
       return WALK_SKIP;
     }
   }
 
   if (gitignore_matches(&ctx->ignore, entry->name)) {
+    LOG_DEBUG("Skipping %s (.gitignore)", path);
     return WALK_SKIP;
   }
 
@@ -3274,12 +3428,14 @@ static WalkAction release_visit(void *data, const char *path, const DirEntry *en
 }
 
 static bool release_run_build(const BuildOptions *options, bool debug) {
+  LOG_TRACE("release_run_build(%p, %s)", (void *)options, debug ? "true" : "false");
+
   BuildOptions build   = *options;
   BuildCommand command = {0};
 
   build.debug = debug;
 
-  if (!command_add_self(&command, &build) || run_command(command.args, options->silent, options->dry_run) != 0) {
+  if (!command_add_self(&command, &build) || run_command(command.args, options->dry_run) != 0) {
     return false;
   }
 
@@ -3291,6 +3447,8 @@ static bool release_run_build(const BuildOptions *options, bool debug) {
 }
 
 static bool release(const BuildOptions *options, const char *bump, const char *version, bool force) {
+  LOG_TRACE("release(%p, \"%s\", \"%s\", %s)", (void *)options, LOG_STR(bump), LOG_STR(version), force ? "true" : "false");
+
   Release  ctx        = {.options = options, .force = force};
   uint16_t current[3] = {0};
   bool     changed    = false;
@@ -3337,7 +3495,9 @@ static bool release(const BuildOptions *options, const char *bump, const char *v
   return true;
 }
 
-static bool rebuild_if_needed(const char *compiler, int argc, char **argv, bool silent) {
+static bool rebuild_if_needed(const char *compiler, int argc, char **argv) {
+  LOG_TRACE("rebuild_if_needed(\"%s\", %d, %p)", compiler, argc, (void *)argv);
+
   int comparison = compare_file_times(BUILD_SELF_SOURCE, argv[0]);
 
   if (comparison == -2) {
@@ -3346,8 +3506,11 @@ static bool rebuild_if_needed(const char *compiler, int argc, char **argv, bool 
   }
 
   if (comparison <= 0) {
+    LOG_DEBUG("%s is up to date with %s", argv[0], BUILD_SELF_SOURCE);
     return true;
   }
+
+  LOG_VERBOSE("%s changed, rebuilding %s", BUILD_SELF_SOURCE, argv[0]);
 
   const char  *output    = self_rebuild_output(argv[0]);
   BuildOptions options   = {0};
@@ -3358,7 +3521,7 @@ static bool rebuild_if_needed(const char *compiler, int argc, char **argv, bool 
     return false;
   }
 
-  if (run_command(command.args, silent, false) != 0) {
+  if (run_command(command.args, false) != 0) {
     LOG_ERROR("Could not rebuild %s", argv[0]);
     return false;
   }
@@ -3367,6 +3530,8 @@ static bool rebuild_if_needed(const char *compiler, int argc, char **argv, bool 
     LOG_ERROR("Could not update timestamp for %s: %s", output, strerror(errno));
     return false;
   }
+
+  LOG_VERBOSE("Restarting as %s", output);
 
   if (!process_replace_self(output, argc, argv)) {
     LOG_ERROR("Could not restart %s: %s", output, strerror(errno));
@@ -3383,7 +3548,9 @@ int main(int argc, char **argv) {
     .description = "Build project targets",
     .flags       = optly_flags(
       optly_flag_bool("debug", .shortname = 'd', .description = "Compile with debug flags"),
-      optly_flag_bool("silent", .shortname = 's', .description = "Hide command output"),
+      optly_flag_enum("log-level", .shortname = 'l', .description = "Minimum log level", optly_enum_values("info", "trace", "debug", "verbose", "info", "warn", "error", "fatal")),
+      optly_flag_bool("verbose", .shortname = 'v', .description = "Shorthand for --log-level verbose"),
+      optly_flag_bool("silent", .shortname = 's', .description = "Shorthand for --log-level warn"),
       optly_flag_string("outdir", .shortname = 'o', .description = "Set output directory", .value.as_string = BUILD_DEFAULT_OUTDIR),
       optly_flag_string("c-compiler", .shortname = 'c', .description = "Set C compiler", .value.as_string = BUILD_DEFAULT_CC),
       optly_flag_string("cpp-compiler", .shortname = 'x', .description = "Set C++ compiler", .value.as_string = BUILD_DEFAULT_CXX),
@@ -3452,11 +3619,29 @@ int main(int argc, char **argv) {
   options.cxx              = optly_flag_value_string(&command, "cpp-compiler");
   options.outdir           = optly_flag_value_string(&command, "outdir");
   options.debug            = optly_flag_value_bool(&command, "debug");
-  options.silent           = optly_flag_value_bool(&command, "silent");
   options.dry_run          = optly_flag_value_bool(&command, "dry-run");
   options.thread_sanitizer = optly_flag_value_bool(&command, "thread-sanitizer");
 
-  if (!rebuild_if_needed(options.cc, argc, argv, options.silent)) {
+  const char *level = optly_flag_value_enum(&command, "log-level");
+
+  for (size_t i = 0; i < sizeof(build_log_level_names) / sizeof(build_log_level_names[0]); i++) {
+    if (strcmp(level, build_log_level_names[i]) == 0) {
+      build_log_min_level = (BuildLogLevel)i;
+    }
+  }
+
+  if (optly_flag_value_bool(&command, "verbose")) {
+    build_log_min_level = BUILD_LOG_VERBOSE;
+  }
+
+  if (optly_flag_value_bool(&command, "silent")) {
+    build_log_min_level = BUILD_LOG_WARN;
+  }
+
+  LOG_TRACE("main(%d, %p)", argc, (void *)argv);
+  LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s thread_sanitizer=%s log_level=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.thread_sanitizer ? "yes" : "no", build_log_level_names[build_log_min_level]);
+
+  if (!rebuild_if_needed(options.cc, argc, argv)) {
     return 1;
   }
 
@@ -3517,7 +3702,7 @@ int main(int argc, char **argv) {
      * if (optly_is_command(subcommand, "nginx")) {
      *   const char *action = optly_flag_value_string(subcommand, "action");
      *   char *args[] = { "systemctl", (char *)action, "nginx", NULL };
-     *   return run_command(args, options.silent, false) == 0 ? 0 : 1;
+     *   return run_command(args, false) == 0 ? 0 : 1;
      * }
      */
 
@@ -3576,9 +3761,7 @@ int main(int argc, char **argv) {
 
   /* CHANGEME: add project-specific steps after a successful build. */
 
-  if (!options.silent) {
-    LOG_INFO("Build completed (%lu target%s) in %.2fs", (unsigned long)built_count, built_count == 1 ? "" : "s", timer_now() - started);
-  }
+  LOG_INFO("Build completed (%lu target%s) in %.2fs", (unsigned long)built_count, built_count == 1 ? "" : "s", timer_now() - started);
 
   return 0;
 
