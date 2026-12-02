@@ -2,6 +2,8 @@
 
 Crappy self-conained C/C++ build system that I build myself in C99
 
+For better one use [nob.h](https://github.com/tsoding/nob.h) by @Tsoding
+
 ## How to use
 
 Just copy it to your project and use it.
