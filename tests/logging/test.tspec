@@ -1,0 +1,190 @@
+:test terminal_gets_a_color_per_level
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command compile_terminal
+:blob executable 2
+cc
+:blob args 62
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:int return 0
+:command trace
+:blob executable 3
+env
+:blob args 87
+-u NO_COLOR .side_effects/terminal .side_effects/build -r -l trace -o .side_effects/out
+:int return 0
+:blob stdout_contains 50
+[90m[BUILD][0m [90mTRACE[0m   is_fs("src", 2)
+
+:blob stdout_contains 57
+[90m[BUILD][0m [34mDEBUG[0m   Registered target core
+
+:blob stdout_contains 52
+[90m[BUILD][0m [94mVERBOSE[0m Building core (C)
+
+:blob stdout_contains 76
+[90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
+
+
+:test terminal_errors_are_colored
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command compile_terminal
+:blob executable 2
+cc
+:blob args 62
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:int return 0
+:command unknown_level
+:blob executable 3
+env
+:blob args 62
+-u NO_COLOR .side_effects/terminal .side_effects/build -l loud
+:int return 2
+:blob stdout 76
+[90m[BUILD][0m [31mERROR[0m   Invalid enum value 'loud' for --log-level
+
+
+:test fatal_lines_up_with_other_labels
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command missing_value
+:blob executable 19
+.side_effects/build
+:blob args 2
+-o
+:int return 2
+:blob stderr 45
+[BUILD] FATAL   Flag --outdir requires value
+
+:command compile_terminal
+:blob executable 2
+cc
+:blob args 62
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:int return 0
+:command missing_value_in_terminal
+:blob executable 3
+env
+:blob args 57
+-u NO_COLOR .side_effects/terminal .side_effects/build -o
+:int return 2
+:blob stdout 68
+[90m[BUILD][0m [1;97;41mFATAL[0m   Flag --outdir requires value
+
+
+:test no_color_env_turns_colors_off
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command compile_terminal
+:blob executable 2
+cc
+:blob args 62
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:int return 0
+:command dry_run
+:blob executable 3
+env
+:blob args 77
+NO_COLOR=1 .side_effects/terminal .side_effects/build -r -o .side_effects/out
+:int return 0
+:blob stdout_contains 58
+[BUILD] INFO    Would create directory: .side_effects/out
+
+
+:test empty_no_color_env_keeps_colors
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command compile_terminal
+:blob executable 2
+cc
+:blob args 62
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:int return 0
+:command dry_run
+:blob executable 3
+env
+:blob args 76
+NO_COLOR= .side_effects/terminal .side_effects/build -r -o .side_effects/out
+:int return 0
+:blob stdout_contains 76
+[90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
+
+
+:test no_color_flag_turns_colors_off
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command compile_terminal
+:blob executable 2
+cc
+:blob args 62
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:int return 0
+:command dry_run
+:blob executable 3
+env
+:blob args 89
+-u NO_COLOR .side_effects/terminal .side_effects/build -r --no-color -o .side_effects/out
+:int return 0
+:blob stdout_contains 58
+[BUILD] INFO    Would create directory: .side_effects/out
+
+
+:test pipe_gets_plain_text
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 23
+-r -o .side_effects/out
+:int return 0
+:blob stdout_contains 58
+[BUILD] INFO    Would create directory: .side_effects/out
+
+
+:test trace_prints_null_for_missing_strings
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 32
+-r -l trace -o .side_effects/out
+:int return 0
+:blob stdout_contains 32
+[BUILD] TRACE   build_file_impl(
+:blob stdout_contains 22
+, {"app.c", "(null)", 
