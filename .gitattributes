@@ -1,0 +1,2 @@
+*.tspec binary
+tests/release/dry_run/crlf.txt -text
