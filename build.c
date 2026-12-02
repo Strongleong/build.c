@@ -1914,7 +1914,13 @@ static void gitignore_add(Gitignore *ignore, char *line) {
     return;
   }
 
-  char *name = line[0] == '/' ? line + 1 : line;
+  char *name = line;
+
+  if (starts_with(name, "**/")) {
+    name += 3;
+  } else if (name[0] == '/') {
+    name += 1;
+  }
 
   // NOTE: Stripping trailing '/' and '*' turns "dir/", "dir/*", "dir/**" and "dir/**/*" into "dir".
   len = strlen(name);
