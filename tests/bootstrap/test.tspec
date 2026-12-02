@@ -11,7 +11,10 @@ cc
 :blob args 12
 -r bootstrap
 :int return 0
-:blob stdout 789
+:blob stdout_contains 58
+' (your system user name), fix LICENSE:5 if that is wrong
+
+:blob stdout_contains 854
 [90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: src
 [90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .github
 [90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .github/workflows
@@ -21,8 +24,313 @@ cc
 [90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .github/workflows/ci.yml
 [90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .github/workflows/cd.yml
 [90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .clang-format
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .clangd
 [90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .gitignore
 [90;20m[BUILD][0m [36;20mINFO[0m  Would create file: CHANGELOG.md
+
+:blob stderr 0
+
+
+:test stblib_adds_header
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 21
+-r bootstrap -l mylib
+:int return 0
+:blob stdout_contains 58
+' (your system user name), fix LICENSE:5 if that is wrong
+
+:blob stdout_contains 75
+[90;20m[BUILD][0m [36;20mINFO[0m  Same copyright line is in mylib.h:50
+
+:blob stdout_contains 919
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: src
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .github
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .github/workflows
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: LICENSE
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: README.md
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: src/main.c
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: mylib.h
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .github/workflows/ci.yml
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .github/workflows/cd.yml
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .clang-format
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .clangd
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .gitignore
+[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: CHANGELOG.md
+
+:blob stderr 0
+
+
+:test stblib_name_must_be_identifier
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 22
+-r bootstrap -l my-lib
+:int return 1
+:blob stderr 88
+[90;20m[BUILD][0m [31;20mERROR[0m Library name must be a valid C identifier: my-lib
+
+
+:test stblib_real_bootstrap
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 17
+.side_effects/lib
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 33
+build.c .side_effects/lib/build.c
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 52
+.side_effects/lib/build.c -o .side_effects/lib/build
+:int return 0
+:command bootstrap
+:blob executable 2
+sh
+:blob args 67
+-c "cd .side_effects/lib && USER=tester ./build bootstrap -l mylib"
+:int return 0
+:blob stdout_contains 123
+[90;20m[BUILD][0m [36;20mINFO[0m  Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
+
+:blob stdout_contains 75
+[90;20m[BUILD][0m [36;20mINFO[0m  Same copyright line is in mylib.h:50
+
+:file 25 .side_effects/lib/LICENSE
+:file 27 .side_effects/lib/README.md
+:file 28 .side_effects/lib/src/main.c
+:file 25 .side_effects/lib/mylib.h
+:file 42 .side_effects/lib/.github/workflows/ci.yml
+:file 42 .side_effects/lib/.github/workflows/cd.yml
+:file 31 .side_effects/lib/.clang-format
+:file 25 .side_effects/lib/.clangd
+:file 28 .side_effects/lib/.gitignore
+:file 30 .side_effects/lib/CHANGELOG.md
+:file_contains 28 .side_effects/lib/src/main.c 97
+#define MYLIB_IMPLEMENTATION
+#include "mylib.h"
+
+int main(void) {
+  mylib_hello();
+  return 0;
+}
+
+:file_contains 25 .side_effects/lib/.clangd 139
+If:
+  PathMatch: .*\.[ch]
+CompileFlags:
+  Add: [-I., -std=c99]
+---
+If:
+  PathMatch: mylib\.h
+CompileFlags:
+  Add: [-DMYLIB_IMPLEMENTATION]
+
+:command license_line
+:blob executable 3
+sed
+:blob args 31
+-n 5p .side_effects/lib/LICENSE
+:int return 0
+:blob stdout_contains 14
+Copyright (c) 
+:blob stdout_contains 8
+ tester
+
+:command compile_main
+:blob executable 2
+cc
+:blob args 116
+-std=c99 -Wall -Wextra -pedantic -Werror -I.side_effects/lib .side_effects/lib/src/main.c -o .side_effects/lib/hello
+:int return 0
+:command run_main
+:blob executable 23
+.side_effects/lib/hello
+:blob args 0
+
+:int return 0
+:blob stdout 14
+Hello, World!
+
+:command header_line
+:blob executable 3
+sed
+:blob args 32
+-n 50p .side_effects/lib/mylib.h
+:int return 0
+:blob stdout_contains 14
+Copyright (c) 
+:blob stdout_contains 8
+ tester
+
+:command compile_cpp
+:blob executable 3
+c++
+:blob args 82
+-Wall -Wextra -Werror -I.side_effects/lib hello.cpp -o .side_effects/lib/hello_cpp
+:int return 0
+:command run_cpp
+:blob executable 27
+.side_effects/lib/hello_cpp
+:blob args 0
+
+:int return 0
+:blob stdout 20
+Hello, World!
+0.0.0
+
+:command bootstrap_again
+:blob executable 2
+sh
+:blob args 67
+-c "cd .side_effects/lib && USER=tester ./build bootstrap -l mylib"
+:int return 0
+:blob stdout 753
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: LICENSE
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: README.md
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: src/main.c
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: mylib.h
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .github/workflows/ci.yml
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .github/workflows/cd.yml
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .clang-format
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .clangd
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .gitignore
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: CHANGELOG.md
+
+:blob stderr 0
+
+
+:test plain_real_bootstrap
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 17
+.side_effects/app
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 33
+build.c .side_effects/app/build.c
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 52
+.side_effects/app/build.c -o .side_effects/app/build
+:int return 0
+:command bootstrap
+:blob executable 2
+sh
+:blob args 59
+-c "cd .side_effects/app && USER=tester ./build bootstrap "
+:int return 0
+:blob stdout_contains 123
+[90;20m[BUILD][0m [36;20mINFO[0m  Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
+
+:file 25 .side_effects/app/LICENSE
+:file 27 .side_effects/app/README.md
+:file 28 .side_effects/app/src/main.c
+:file 42 .side_effects/app/.github/workflows/ci.yml
+:file 42 .side_effects/app/.github/workflows/cd.yml
+:file 31 .side_effects/app/.clang-format
+:file 25 .side_effects/app/.clangd
+:file 28 .side_effects/app/.gitignore
+:file 30 .side_effects/app/CHANGELOG.md
+:file_contains 28 .side_effects/app/src/main.c 80
+#include <stdio.h>
+
+int main(void) {
+  printf("Hello, World!\n");
+  return 0;
+}
+
+:file_contains 25 .side_effects/app/.clangd 63
+If:
+  PathMatch: .*\.[ch]
+CompileFlags:
+  Add: [-I., -std=c99]
+
+:command license_line
+:blob executable 3
+sed
+:blob args 31
+-n 5p .side_effects/app/LICENSE
+:int return 0
+:blob stdout_contains 14
+Copyright (c) 
+:blob stdout_contains 8
+ tester
+
+:command compile_main
+:blob executable 2
+cc
+:blob args 116
+-std=c99 -Wall -Wextra -pedantic -Werror -I.side_effects/app .side_effects/app/src/main.c -o .side_effects/app/hello
+:int return 0
+:command run_main
+:blob executable 23
+.side_effects/app/hello
+:blob args 0
+
+:int return 0
+:blob stdout 14
+Hello, World!
+
+:command no_header
+:blob executable 2
+sh
+:blob args 40
+-c "test ! -e .side_effects/app/mylib.h"
+:int return 0
+:command bootstrap_again
+:blob executable 2
+sh
+:blob args 59
+-c "cd .side_effects/app && USER=tester ./build bootstrap "
+:int return 0
+:blob stdout 683
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: LICENSE
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: README.md
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: src/main.c
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .github/workflows/ci.yml
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .github/workflows/cd.yml
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .clang-format
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .clangd
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .gitignore
+[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: CHANGELOG.md
 
 :blob stderr 0
 
