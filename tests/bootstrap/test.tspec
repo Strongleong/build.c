@@ -166,8 +166,8 @@ cc
 :command bootstrap
 :blob executable 2
 sh
-:blob args 70
--c "cd .side_effects/lib && USER=tester ./build bootstrap -n mylib -l"
+:blob args 78
+-c "cd .side_effects/lib && USER=tester ./build bootstrap -n mylib -l -g octo"
 :int return 0
 :blob stdout_contains 125
 [90;20m[BUILD][0m [36;20mINFO[0m    Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
@@ -194,12 +194,12 @@ int main(void) {
   return 0;
 }
 
-:file_contains 27 .side_effects/lib/README.md 398
+:file_contains 27 .side_effects/lib/README.md 390
 # mylib
 
-[![.github/workflows/ci.yml](https://github.com/tester/mylib/actions/workflows/ci.yml/badge.svg)](https://github.com/tester/mylib/actions/workflows/ci.yml)
+[![.github/workflows/ci.yml](https://github.com/octo/mylib/actions/workflows/ci.yml/badge.svg)](https://github.com/octo/mylib/actions/workflows/ci.yml)
 
-[![.github/workflows/cd.yml](https://github.com/tester/mylib/actions/workflows/cd.yml/badge.svg)](https://github.com/tester/mylib/actions/workflows/cd.yml)
+[![.github/workflows/cd.yml](https://github.com/octo/mylib/actions/workflows/cd.yml/badge.svg)](https://github.com/octo/mylib/actions/workflows/cd.yml)
 
 ## How to build
 
@@ -276,8 +276,8 @@ Hello, World!
 :command bootstrap_again
 :blob executable 2
 sh
-:blob args 70
--c "cd .side_effects/lib && USER=tester ./build bootstrap -n mylib -l"
+:blob args 78
+-c "cd .side_effects/lib && USER=tester ./build bootstrap -n mylib -l -g octo"
 :int return 0
 :blob stdout 1466
 [90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file LICENSE...
@@ -329,6 +329,27 @@ cc
 :blob args 52
 .side_effects/app/build.c -o .side_effects/app/build
 :int return 0
+:command github_falls_back_to_user
+:blob executable 2
+sh
+:blob args 108
+-c "cd .side_effects/app && GIT_CEILING_DIRECTORIES=$(dirname $PWD) USER=tester ./build -r bootstrap -n app"
+:int return 0
+:blob stdout_contains 152
+[90;20m[BUILD][0m [36;20mINFO[0m    GitHub user in README.md badges is 'tester' (from your system user name), pass --github <user> if that is wrong
+
+:command git_init
+:blob executable 3
+git
+:blob args 25
+init -q .side_effects/app
+:int return 0
+:command git_remote
+:blob executable 3
+git
+:blob args 66
+-C .side_effects/app remote add origin git@github.com:octo/app.git
+:int return 0
 :command bootstrap
 :blob executable 2
 sh
@@ -337,6 +358,9 @@ sh
 :int return 0
 :blob stdout_contains 125
 [90;20m[BUILD][0m [36;20mINFO[0m    Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
+
+:blob stdout_contains 148
+[90;20m[BUILD][0m [36;20mINFO[0m    GitHub user in README.md badges is 'octo' (from git remote 'origin'), pass --github <user> if that is wrong
 
 :file 25 .side_effects/app/LICENSE
 :file 27 .side_effects/app/README.md
@@ -355,12 +379,12 @@ int main(void) {
   return 0;
 }
 
-:file_contains 27 .side_effects/app/README.md 388
+:file_contains 27 .side_effects/app/README.md 380
 # app
 
-[![.github/workflows/ci.yml](https://github.com/tester/app/actions/workflows/ci.yml/badge.svg)](https://github.com/tester/app/actions/workflows/ci.yml)
+[![.github/workflows/ci.yml](https://github.com/octo/app/actions/workflows/ci.yml/badge.svg)](https://github.com/octo/app/actions/workflows/ci.yml)
 
-[![.github/workflows/cd.yml](https://github.com/tester/app/actions/workflows/cd.yml/badge.svg)](https://github.com/tester/app/actions/workflows/cd.yml)
+[![.github/workflows/cd.yml](https://github.com/octo/app/actions/workflows/cd.yml/badge.svg)](https://github.com/octo/app/actions/workflows/cd.yml)
 
 ## How to build
 
