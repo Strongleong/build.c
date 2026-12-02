@@ -8,25 +8,34 @@ cc
 :command dry_run
 :blob executable 19
 .side_effects/build
-:blob args 12
--r bootstrap
+:blob args 19
+-r bootstrap -n app
 :int return 0
 :blob stdout_contains 58
 ' (your system user name), fix LICENSE:5 if that is wrong
 
-:blob stdout_contains 854
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: src
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .github
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .github/workflows
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: LICENSE
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: README.md
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: src/main.c
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .github/workflows/ci.yml
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .github/workflows/cd.yml
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .clang-format
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .clangd
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .gitignore
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: CHANGELOG.md
+:blob stdout_contains 1507
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create directory: src
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create directory: .github
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create directory: .github/workflows
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file LICENSE...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: LICENSE
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file README.md...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: README.md
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file src/main.c...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: src/main.c
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .github/workflows/ci.yml...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .github/workflows/ci.yml
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .github/workflows/cd.yml...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .github/workflows/cd.yml
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .clang-format...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .clang-format
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .clangd...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .clangd
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .gitignore...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .gitignore
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file CHANGELOG.md...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: CHANGELOG.md
 
 :blob stderr 0
 
@@ -41,31 +50,75 @@ cc
 :command dry_run
 :blob executable 19
 .side_effects/build
-:blob args 21
--r bootstrap -l mylib
+:blob args 24
+-r bootstrap -n mylib -l
 :int return 0
 :blob stdout_contains 58
 ' (your system user name), fix LICENSE:5 if that is wrong
 
-:blob stdout_contains 75
-[90;20m[BUILD][0m [36;20mINFO[0m  Same copyright line is in mylib.h:50
+:blob stdout_contains 77
+[90;20m[BUILD][0m [36;20mINFO[0m    Same copyright line is in mylib.h:50
 
-:blob stdout_contains 919
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: src
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .github
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .github/workflows
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: LICENSE
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: README.md
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: src/main.c
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: mylib.h
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .github/workflows/ci.yml
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .github/workflows/cd.yml
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .clang-format
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .clangd
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: .gitignore
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create file: CHANGELOG.md
+:blob stdout_contains 1638
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create directory: src
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create directory: .github
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create directory: .github/workflows
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file LICENSE...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: LICENSE
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file README.md...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: README.md
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file src/main.c...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: src/main.c
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file mylib.h...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: mylib.h
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .github/workflows/ci.yml...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .github/workflows/ci.yml
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .github/workflows/cd.yml...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .github/workflows/cd.yml
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .clang-format...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .clang-format
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .clangd...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .clangd
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .gitignore...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: .gitignore
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file CHANGELOG.md...
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create file: CHANGELOG.md
 
 :blob stderr 0
+
+
+:test name_is_required
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 12
+-r bootstrap
+:int return 2
+:blob stderr 78
+[90;20m[BUILD][0m [31;20mERROR[0m   Required flag '--name' is not present
+
+
+:test name_must_be_short
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 316
+-r bootstrap -n xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+:int return 1
+:blob stderr 367
+[90;20m[BUILD][0m [31;20mERROR[0m   Project name is too long: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 
 :test stblib_name_must_be_identifier
@@ -78,11 +131,11 @@ cc
 :command dry_run
 :blob executable 19
 .side_effects/build
-:blob args 22
--r bootstrap -l my-lib
+:blob args 25
+-r bootstrap -n my-lib -l
 :int return 1
-:blob stderr 88
-[90;20m[BUILD][0m [31;20mERROR[0m Library name must be a valid C identifier: my-lib
+:blob stderr 90
+[90;20m[BUILD][0m [31;20mERROR[0m   Library name must be a valid C identifier: my-lib
 
 
 :test stblib_real_bootstrap
@@ -113,14 +166,14 @@ cc
 :command bootstrap
 :blob executable 2
 sh
-:blob args 67
--c "cd .side_effects/lib && USER=tester ./build bootstrap -l mylib"
+:blob args 70
+-c "cd .side_effects/lib && USER=tester ./build bootstrap -n mylib -l"
 :int return 0
-:blob stdout_contains 123
-[90;20m[BUILD][0m [36;20mINFO[0m  Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
+:blob stdout_contains 125
+[90;20m[BUILD][0m [36;20mINFO[0m    Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
 
-:blob stdout_contains 75
-[90;20m[BUILD][0m [36;20mINFO[0m  Same copyright line is in mylib.h:50
+:blob stdout_contains 77
+[90;20m[BUILD][0m [36;20mINFO[0m    Same copyright line is in mylib.h:50
 
 :file 25 .side_effects/lib/LICENSE
 :file 27 .side_effects/lib/README.md
@@ -140,6 +193,21 @@ int main(void) {
   mylib_hello();
   return 0;
 }
+
+:file_contains 27 .side_effects/lib/README.md 398
+# mylib
+
+[![.github/workflows/ci.yml](https://github.com/tester/mylib/actions/workflows/ci.yml/badge.svg)](https://github.com/tester/mylib/actions/workflows/ci.yml)
+
+[![.github/workflows/cd.yml](https://github.com/tester/mylib/actions/workflows/cd.yml/badge.svg)](https://github.com/tester/mylib/actions/workflows/cd.yml)
+
+## How to build
+
+```console
+cc -o build build.c
+./build
+./build --help
+```
 
 :file_contains 25 .side_effects/lib/.clangd 139
 If:
@@ -208,20 +276,30 @@ Hello, World!
 :command bootstrap_again
 :blob executable 2
 sh
-:blob args 67
--c "cd .side_effects/lib && USER=tester ./build bootstrap -l mylib"
+:blob args 70
+-c "cd .side_effects/lib && USER=tester ./build bootstrap -n mylib -l"
 :int return 0
-:blob stdout 753
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: LICENSE
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: README.md
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: src/main.c
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: mylib.h
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .github/workflows/ci.yml
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .github/workflows/cd.yml
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .clang-format
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .clangd
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .gitignore
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: CHANGELOG.md
+:blob stdout 1466
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file LICENSE...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: LICENSE
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file README.md...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: README.md
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file src/main.c...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: src/main.c
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file mylib.h...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: mylib.h
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .github/workflows/ci.yml...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .github/workflows/ci.yml
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .github/workflows/cd.yml...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .github/workflows/cd.yml
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .clang-format...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .clang-format
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .clangd...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .clangd
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .gitignore...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .gitignore
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file CHANGELOG.md...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: CHANGELOG.md
 
 :blob stderr 0
 
@@ -254,11 +332,11 @@ cc
 :command bootstrap
 :blob executable 2
 sh
-:blob args 59
--c "cd .side_effects/app && USER=tester ./build bootstrap "
+:blob args 65
+-c "cd .side_effects/app && USER=tester ./build bootstrap -n app"
 :int return 0
-:blob stdout_contains 123
-[90;20m[BUILD][0m [36;20mINFO[0m  Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
+:blob stdout_contains 125
+[90;20m[BUILD][0m [36;20mINFO[0m    Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
 
 :file 25 .side_effects/app/LICENSE
 :file 27 .side_effects/app/README.md
@@ -276,6 +354,21 @@ int main(void) {
   printf("Hello, World!\n");
   return 0;
 }
+
+:file_contains 27 .side_effects/app/README.md 388
+# app
+
+[![.github/workflows/ci.yml](https://github.com/tester/app/actions/workflows/ci.yml/badge.svg)](https://github.com/tester/app/actions/workflows/ci.yml)
+
+[![.github/workflows/cd.yml](https://github.com/tester/app/actions/workflows/cd.yml/badge.svg)](https://github.com/tester/app/actions/workflows/cd.yml)
+
+## How to build
+
+```console
+cc -o build build.c
+./build
+./build --help
+```
 
 :file_contains 25 .side_effects/app/.clangd 63
 If:
@@ -318,19 +411,28 @@ sh
 :command bootstrap_again
 :blob executable 2
 sh
-:blob args 59
--c "cd .side_effects/app && USER=tester ./build bootstrap "
+:blob args 65
+-c "cd .side_effects/app && USER=tester ./build bootstrap -n app"
 :int return 0
-:blob stdout 683
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: LICENSE
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: README.md
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: src/main.c
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .github/workflows/ci.yml
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .github/workflows/cd.yml
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .clang-format
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .clangd
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: .gitignore
-[90;20m[BUILD][0m [36;20mINFO[0m  Skipping existing file: CHANGELOG.md
+:blob stdout 1330
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file LICENSE...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: LICENSE
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file README.md...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: README.md
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file src/main.c...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: src/main.c
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .github/workflows/ci.yml...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .github/workflows/ci.yml
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .github/workflows/cd.yml...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .github/workflows/cd.yml
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .clang-format...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .clang-format
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .clangd...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .clangd
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file .gitignore...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: .gitignore
+[90;20m[BUILD][0m [90;20mVERBOSE[0m Writing file CHANGELOG.md...
+[90;20m[BUILD][0m [36;20mINFO[0m    Skipping existing file: CHANGELOG.md
 
 :blob stderr 0
 

@@ -11,8 +11,8 @@ cc
 :blob args 29
 -r -c cc -o .side_effects/out
 :int return 0
-:blob stdout_contains 80
-[90;20m[BUILD][0m [36;20mINFO[0m  Would create directory: .side_effects/out
+:blob stdout_contains 82
+[90;20m[BUILD][0m [36;20mINFO[0m    Would create directory: .side_effects/out
 
 :blob stdout_contains 114
 + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
@@ -26,8 +26,8 @@ cc
 :blob stdout_contains 76
 + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out/app
 
-:blob stdout_contains 69
-[90;20m[BUILD][0m [36;20mINFO[0m  Build completed (4 targets) in 
+:blob stdout_contains 71
+[90;20m[BUILD][0m [36;20mINFO[0m    Build completed (4 targets) in 
 
 :test debug_uses_thread_sanitizer
 :command compile

@@ -11,6 +11,6 @@ cc
 :blob args 29
 -r -c cc -o .side_effects/out
 :int return 1
-:blob stderr_contains 75
-[90;20m[BUILD][0m [31;20mERROR[0m Source directory does not exist: src
+:blob stderr_contains 77
+[90;20m[BUILD][0m [31;20mERROR[0m   Source directory does not exist: src
 

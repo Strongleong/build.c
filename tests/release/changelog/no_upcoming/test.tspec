@@ -11,6 +11,6 @@ cc
 :blob args 19
 -r release -b patch
 :int return 1
-:blob stderr 80
-[90;20m[BUILD][0m [31;20mERROR[0m CHANGELOG.md has no '## Upcoming' heading
+:blob stderr 82
+[90;20m[BUILD][0m [31;20mERROR[0m   CHANGELOG.md has no '## Upcoming' heading
 
