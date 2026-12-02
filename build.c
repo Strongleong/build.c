@@ -129,6 +129,7 @@ static const char *const build_msvc_include_flags[] = {"/I.", "/I./libs", NULL};
 
 static const char *const build_release_skip[] = {".git", BUILD_CHANGELOG, "tests", "test.tspec", NULL};
 
+// NOTE: ERROR: an operation failed and the caller decides what happens next. FATAL: the program gives up right there.
 typedef enum BuildLogLevel {
   BUILD_LOG_TRACE,
   BUILD_LOG_DEBUG,
@@ -659,7 +660,7 @@ static void optly_flag_set_value(OptlyFlag *flag, char *value, OptlyErrors *errs
   assert(flag);
 
   if (flag->type != OPTLY_TYPE_BOOL && !value) {
-    OPTLY_LOG(FATAL, "Flag --%s requires value", flag->fullname);
+    OPTLY_LOG(ERROR, "Flag --%s requires value", flag->fullname);
     optly_push_error(errs, OPTLY_ERR_MISSING_VALUE, flag->fullname);
     return;
   }
@@ -3529,7 +3530,7 @@ static bool rebuild_if_needed(const char *compiler, int argc, char **argv) {
   int comparison = compare_file_times(BUILD_SELF_SOURCE, argv[0]);
 
   if (comparison == -2) {
-    LOG_ERROR("Could not stat %s: %s", BUILD_SELF_SOURCE, strerror(errno));
+    LOG_FATAL("Could not stat %s: %s", BUILD_SELF_SOURCE, strerror(errno));
     return false;
   }
 
@@ -3550,19 +3551,19 @@ static bool rebuild_if_needed(const char *compiler, int argc, char **argv) {
   }
 
   if (run_command(command.args, false) != 0) {
-    LOG_ERROR("Could not rebuild %s", argv[0]);
+    LOG_FATAL("Could not rebuild %s", argv[0]);
     return false;
   }
 
   if (compare_file_times(BUILD_SELF_SOURCE, output) > 0 && !copy_file_mtime(BUILD_SELF_SOURCE, output)) {
-    LOG_ERROR("Could not update timestamp for %s: %s", output, strerror(errno));
+    LOG_FATAL("Could not update timestamp for %s: %s", output, strerror(errno));
     return false;
   }
 
   LOG_VERBOSE("Restarting as %s", output);
 
   if (!process_replace_self(output, argc, argv)) {
-    LOG_ERROR("Could not restart %s: %s", output, strerror(errno));
+    LOG_FATAL("Could not restart %s: %s", output, strerror(errno));
   }
 
   return false;
@@ -3737,7 +3738,7 @@ int main(int argc, char **argv) {
      * }
      */
 
-    LOG_ERROR("Unhandled command: %s", subcommand->name);
+    LOG_FATAL("Unhandled command: %s", subcommand->name);
     return 2;
   }
 

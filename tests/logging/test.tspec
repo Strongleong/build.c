@@ -53,7 +53,7 @@ env
 [90m[BUILD][0m [31mERROR[0m   Invalid enum value 'loud' for --log-level
 
 
-:test fatal_lines_up_with_other_labels
+:test missing_flag_value_is_an_error
 :command compile
 :blob executable 2
 cc
@@ -67,7 +67,36 @@ cc
 -o
 :int return 2
 :blob stderr 45
-[BUILD] FATAL   Flag --outdir requires value
+[BUILD] ERROR   Flag --outdir requires value
+
+
+:test missing_build_c_is_fatal
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 19
+.side_effects/alone
+:int return 0
+:command compile_alone
+:blob executable 2
+cc
+:blob args 36
+build.c -o .side_effects/alone/build
+:int return 0
+:command run_without_build_c
+:blob executable 2
+sh
+:blob args 38
+-c "cd .side_effects/alone && ./build"
+:int return 1
+:blob stderr 66
+[BUILD] FATAL   Could not stat build.c: No such file or directory
 
 :command compile_terminal
 :blob executable 2
@@ -75,14 +104,57 @@ cc
 :blob args 62
 -std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
 :int return 0
-:command missing_value_in_terminal
+:command run_without_build_c_in_terminal
 :blob executable 3
 env
-:blob args 57
--u NO_COLOR .side_effects/terminal .side_effects/build -o
-:int return 2
-:blob stdout 68
-[90m[BUILD][0m [1;97;41mFATAL[0m   Flag --outdir requires value
+:blob args 76
+-u NO_COLOR .side_effects/terminal sh -c "cd .side_effects/alone && ./build"
+:int return 1
+:blob stdout 89
+[90m[BUILD][0m [1;97;41mFATAL[0m   Could not stat build.c: No such file or directory
+
+
+:test failed_self_rebuild_is_fatal
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 19
+.side_effects/stale
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 35
+build.c .side_effects/stale/build.c
+:int return 0
+:command compile_stale
+:blob executable 2
+cc
+:blob args 56
+.side_effects/stale/build.c -o .side_effects/stale/build
+:int return 0
+:command make_build_c_newer
+:blob executable 5
+touch
+:blob args 43
+-t 203001010000 .side_effects/stale/build.c
+:int return 0
+:command rebuild_with_false
+:blob executable 2
+sh
+:blob args 47
+-c "cd .side_effects/stale && ./build -c false"
+:int return 1
+:blob stderr_contains 42
+[BUILD] ERROR   Command failed (1): false 
+:blob stderr_contains 42
+[BUILD] FATAL   Could not rebuild ./build
 
 
 :test no_color_env_turns_colors_off

@@ -4,6 +4,10 @@
 
 ### Changed
 
+- Errors the program cannot recover from are logged as FATAL: a self-rebuild
+  that fails (build.c missing, compiler error, timestamp, restart) and an
+  unhandled command. A missing flag value is now an ERROR, like every other
+  argument error.
 - `bootstrap --stblib` (`-l`) is now boolean flag that marks your project
    as STB-style library. To provide name for the library use `--name` flag
 - `-s` (`--silent`) is now a shorthand for `--log-level warn`.
