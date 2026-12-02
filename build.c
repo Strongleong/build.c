@@ -1,5 +1,5 @@
 /*
- * build.c
+ * build.c v1.0.0
  *
  * Bootstrap: cc -o build build.c
  * Run:       ./build [options]
@@ -140,7 +140,7 @@ static const char *const build_log_levels[] = {
   "\x1b[36;20mINFO\x1b[0m",
   "\x1b[33;20mWARN\x1b[0m",
   "\x1b[31;20mERROR\x1b[0m",
-  "\x1b[31;1mFATA\x1b[0mL"
+  "\x1b[31;1mFATAL\x1b[0m"
 };
 
 static void build_log(BuildLogLevel level, const char *format, ...) {

@@ -1,3 +1,38 @@
 # Changelog
 
 ## Upcoming
+
+## v1.0.0
+
+### Added
+
+- Single-file C99 build system. Bootstrap with `cc -o build build.c`; `./build`
+  rebuilds itself whenever `build.c` changes.
+- Targets: `build_dir()` (whole tree -> one binary), `build_children()` (each
+  file or subdirectory -> its own binary) and `build_file()` (one source -> one
+  binary). C (`.c`) and C++ (`.cpp`, `.cc`, `.cxx`); one target cannot mix them.
+- Per-target flags files: `build.flags` for directories, `<name>.flags` for
+  single files. Whitespace-separated, missing files are ignored.
+- GCC/Clang and MSVC (`cl`, `clang-cl`) command lines. Debug builds use
+  AddressSanitizer, or ThreadSanitizer with `-t`.
+- Options: `-d` debug, `-s` silent, `-o` output dir, `-c` C compiler,
+  `-x` C++ compiler, `-r` dry run, `-t` thread sanitizer.
+- Building blocks for custom build functions: `BuildSources`,
+  `build_sources_add_file()`, `build_sources_add_dir()`, `build_target()`.
+- Generic building blocks for custom steps and commands: `walk_dir()`,
+  `gitignore_load()`, `gitignore_matches()`, `is_text_file()`,
+  `edit_file_lines()`, `changelog_version()`, `version_parse()`,
+  `version_format()`, `command_add_self()`.
+- `test` command runs the `.tspec` suite in `tests/` (`--tspec-runner`,
+  default `strum`).
+- `bootstrap` command scaffolds `src/main.c`, `README.md`, `LICENSE`,
+  `CHANGELOG.md`, `.gitignore`, `.clang-format` and GitHub CI/CD workflows.
+  Existing files are never overwritten.
+- `release` command: bumps the version from `CHANGELOG.md` (`--bump` or
+  `--version`), checks that `## Upcoming` is filled in, adds the new heading,
+  updates `#define *_VERSION_*` silently and `vX.Y.Z` references after asking
+  (`--force` skips the prompts), then verifies `./build` and `./build -d`.
+- `coffee` command. Obviously.
+- Bundles a trimmed copy of [optly](https://github.com/strongleong/optly) for
+  argument parsing.
+- Builds on Linux, macOS and Windows (MinGW and MSVC).

@@ -25,10 +25,11 @@ vscode build.c
 Or whatever text editor you use asshole. Just open it and change the fucking code, it yours now.
 
 You can just call `./build` when you done, it will recompile yourself
-
-Search for CHANGME strings insidue `build.c` to find places where you can change some stuff.
+Search for CHANGEME strings insidue `build.c` to find places where you can change some stuff.
 
 You can figure out the rest by yourself, smart boy
+
+What? You thing there is too much shit in here that you do not want? Bitch just delete it.
 
 ## Bootstrap
 
