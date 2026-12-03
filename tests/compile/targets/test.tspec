@@ -29,6 +29,100 @@ cc
 :blob stdout_contains 47
 [BUILD] INFO    Build completed (4 targets) in
 
+:test debug_uses_address_sanitizer_by_default
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 32
+-r -d -c cc -o .side_effects/out
+:int return 0
+:blob stdout_contains 161
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+
+:blob stdout_contains 144
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples/hello.c -o .side_effects/out/hello -DHELLO
+
+:blob stdout_contains 157
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples/multi/a.c examples/multi/b.c -o .side_effects/out/multi
+
+:blob stdout_contains 123
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs app.c -o .side_effects/out/app
+
+
+:test sanitizer_undefined
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 54
+-r -d --sanitizer undefined -c cc -o .side_effects/out
+:int return 0
+:blob stdout_contains 163
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=undefined -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+
+
+:test sanitizer_none
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 49
+-r -d --sanitizer none -c cc -o .side_effects/out
+:int return 0
+:blob stdout_contains 118
++ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+
+
+:test sanitizer_without_debug_warns
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 48
+-r --sanitizer thread -c cc -o .side_effects/out
+:int return 0
+:blob stderr 62
+[BUILD] WARN    --sanitizer only applies to debug builds (-d)
+
+
+:test sanitizer_must_be_known
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 18
+--sanitizer memory
+:int return 2
+:blob stderr 60
+[BUILD] ERROR   Invalid enum value 'memory' for --sanitizer
+
+
 :test cc_env_sets_the_default_compiler
 :command compile
 :blob executable 2
@@ -103,8 +197,8 @@ cc
 :command dry_run
 :blob executable 19
 .side_effects/build
-:blob args 35
--r -d -t -c cc -o .side_effects/out
+:blob args 51
+-r -d --sanitizer thread -c cc -o .side_effects/out
 :int return 0
 :blob stdout_contains 160
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE

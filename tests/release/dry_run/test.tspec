@@ -152,6 +152,23 @@ cc
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d --color never
 
 
+:test forwards_sanitizer_to_child_builds
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 74
+-r --sanitizer none -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
+:int return 0
+:blob stdout_contains 80
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d --sanitizer none
+
+
 :test needs_bump_or_version
 :command compile
 :blob executable 2

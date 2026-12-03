@@ -4,6 +4,10 @@
 
 ### Changed
 
+- `--sanitizer <address|thread|undefined|none>` (default `address`) replaces
+  `-t`/`--thread-sanitizer`. `none` builds debug without a sanitizer, for
+  toolchains that lack one. `BuildOptions.thread_sanitizer` is now
+  `BuildOptions.sanitizer` (the name).
 - The default compilers are `cc` and `c++` (were `clang` and `clang++`;
   Windows keeps those). `$CC` and `$CXX` win over the defaults, `-c` and `-x`
   win over everything.

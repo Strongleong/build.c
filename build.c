@@ -1452,14 +1452,32 @@ static bool copy_file_mtime(const char *source, const char *destination) {
 #endif
 }
 
-static const char *debug_sanitizer(bool thread_sanitizer) {
-  LOG_TRACE("debug_sanitizer(%s)", thread_sanitizer ? "true" : "false");
+static const char *debug_sanitizer(const char *sanitizer) {
+  LOG_TRACE("debug_sanitizer(\"%s\")", sanitizer);
 
 #ifdef _WIN32
-  (void)thread_sanitizer;
+  static bool warned = false;
+
+  if (!warned && strcmp(sanitizer, "none") != 0) {
+    LOG_WARN("Sanitizers are not supported on Windows yet, building without one");
+    warned = true;
+  }
+
   return NULL;
 #else
-  return thread_sanitizer ? "-fsanitize=thread" : "-fsanitize=address";
+  if (strcmp(sanitizer, "address") == 0) {
+    return "-fsanitize=address";
+  }
+
+  if (strcmp(sanitizer, "thread") == 0) {
+    return "-fsanitize=thread";
+  }
+
+  if (strcmp(sanitizer, "undefined") == 0) {
+    return "-fsanitize=undefined";
+  }
+
+  return NULL;
 #endif
 }
 
@@ -1618,7 +1636,7 @@ typedef struct BuildOptions {
   const char *outdir;
   bool        debug;
   bool        dry_run;
-  bool        thread_sanitizer;
+  const char *sanitizer;
 } BuildOptions;
 
 typedef struct BuildCommand {
@@ -1719,7 +1737,7 @@ static bool build_command_gcc_clang(BuildCommand *command, const char *compiler,
       return false;
     }
 
-    const char *sanitizer = debug_sanitizer(options->thread_sanitizer);
+    const char *sanitizer = debug_sanitizer(options->sanitizer);
 
     if (sanitizer != NULL && (!command_add(command, sanitizer) || !command_add(command, "-fno-omit-frame-pointer"))) {
       return false;
@@ -2389,7 +2407,11 @@ static bool command_add_self(BuildCommand *command, const BuildOptions *options)
     return false;
   }
 
-  return !options->thread_sanitizer || command_add(command, "-t");
+  if (options->debug && strcmp(options->sanitizer, "address") != 0 && (!command_add(command, "--sanitizer") || !command_add(command, options->sanitizer))) {
+    return false;
+  }
+
+  return true;
 }
 
 /* Basic building blocks for custom build functions. */
@@ -3671,7 +3693,7 @@ int main(int argc, char **argv) {
       optly_flag_string("c-compiler", .shortname = 'c', .description = "Set C compiler (or $CC)", .value.as_string = BUILD_DEFAULT_CC),
       optly_flag_string("cpp-compiler", .shortname = 'x', .description = "Set C++ compiler (or $CXX)", .value.as_string = BUILD_DEFAULT_CXX),
       optly_flag_bool("dry-run", .shortname = 'r', .description = "Show commands without running them"),
-      optly_flag_bool("thread-sanitizer", .shortname = 't', .description = "Use thread sanitizer instead of address sanitizer")
+      optly_flag_enum("sanitizer", .description = "Sanitizer for debug builds", optly_enum_values("address", "address", "thread", "undefined", "none"))
     ),
     .commands = optly_commands(
       optly_command(
@@ -3736,7 +3758,7 @@ int main(int argc, char **argv) {
   options.outdir           = optly_flag_value_string(&command, "outdir");
   options.debug            = optly_flag_value_bool(&command, "debug");
   options.dry_run          = optly_flag_value_bool(&command, "dry-run");
-  options.thread_sanitizer = optly_flag_value_bool(&command, "thread-sanitizer");
+  options.sanitizer        = optly_flag_value_enum(&command, "sanitizer");
 
   const char *level = optly_flag_value_enum(&command, "log-level");
 
@@ -3773,7 +3795,11 @@ int main(int argc, char **argv) {
   }
 
   LOG_TRACE("main(%d, %p)", argc, (void *)argv);
-  LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s thread_sanitizer=%s log_level=%s color=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.thread_sanitizer ? "yes" : "no", build_log_level_names[build_log_min_level], build_color_names[build_log_color]);
+  LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s sanitizer=%s log_level=%s color=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.sanitizer, build_log_level_names[build_log_min_level], build_color_names[build_log_color]);
+
+  if (optly_get_flag(&command, "sanitizer")->present && !options.debug) {
+    LOG_WARN("--sanitizer only applies to debug builds (-d)");
+  }
 
   if (!rebuild_if_needed(options.cc, argc, argv)) {
     return 1;
