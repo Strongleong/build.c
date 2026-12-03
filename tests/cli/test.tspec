@@ -125,7 +125,6 @@ cc
 :blob args 16
 bootstrap -c gcc
 :int return 2
-:blob stderr 134
+:blob stderr 80
 [BUILD] ERROR   Unknown flag: -c (a flag of 'build', put it before 'bootstrap')
-[BUILD] ERROR   Required flag '--name' is not present
 

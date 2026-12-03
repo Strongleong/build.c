@@ -1146,6 +1146,7 @@ static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_c
 #define BUILD_SELF_TEMP   ".\\build.new.exe"
 #define BUILD_SELF_BINARY ".\\build.exe"
 #define NULL_DEVICE       "NUL"
+#define getcwd            _getcwd
 #define popen             _popen
 #define pclose            _pclose
 #else
@@ -2760,6 +2761,18 @@ static bool write_file(const BuildOptions *options, const char *filename, const 
 static bool bootstrap(const BuildOptions *options, const char *proj_name, const char *github, bool is_stb) {
   LOG_TRACE("bootstrap(%p, \"%s\", \"%s\", %s)", (void *)options, LOG_STR(proj_name), LOG_STR(github), is_stb ? "true" : "false");
 
+  char cwd[BUILD_PATH_MAX];
+
+  if (proj_name == NULL) {
+    if (getcwd(cwd, sizeof(cwd)) == NULL) {
+      LOG_ERROR("Could not get the current directory: %s", strerror(errno));
+      return false;
+    }
+
+    proj_name = path_basename(cwd);
+    LOG_INFO("Project name is '%s' (the folder name), pass --name <name> if that is wrong", proj_name);
+  }
+
   static const char license[] =
     "------------------------------------------------------------------------------\n"
     "This software is available under 2 licenses -- choose whichever you prefer.\n"
@@ -3711,7 +3724,7 @@ int main(int argc, char **argv) {
         "bootstrap",
         .description = "Bootstrap empty fresh project",
         .flags       = optly_flags(
-          optly_flag_string("name", 'n', "Name of your project", .required = true, .value.as_string = NULL),
+          optly_flag_string("name", 'n', "Name of your project (default: the folder name)", .value.as_string = NULL),
           optly_flag_string("github", 'g', "GitHub user for the README badges (default: owner of git remote 'origin', then your system user name)", .value.as_string = NULL),
           optly_flag_bool("stblib", 'l', "If your project is STB-style library add this to generate basic lib.h template and .clangd settings for it")
         )

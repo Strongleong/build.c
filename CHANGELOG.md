@@ -33,7 +33,8 @@
 
 ### Added
 
-- `bootstrap --name <name>` (`-n`) flag sets name of your project. Reuqired.
+- `bootstrap --name <name>` (`-n`) flag sets name of your project. Defaults to
+  the name of the current folder.
 - `--log-level <level>` (`-l`) sets the minimum log level: `trace`, `debug`,
   `verbose`, `info` (default), `warn`, `error` or `fatal`. `-v` is a shorthand
   for `--log-level verbose`. A non-default level is passed on to the child
