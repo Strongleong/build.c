@@ -4,6 +4,10 @@
 
 ### Changed
 
+- Bundled optly updated to v3.2.0: usage shows the whole command path
+  (`Usage: build release`), flag descriptions line up, unknown flags are
+  errors, and a flag of `build` given after a command says where it goes
+  (`Unknown flag: -r (a flag of 'build', put it before 'release')`).
 - Errors the program cannot recover from are logged as FATAL: a self-rebuild
   that fails (build.c missing, compiler error, timestamp, restart) and an
   unhandled command. A missing flag value is now an ERROR, like every other
