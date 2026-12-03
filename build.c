@@ -2847,28 +2847,29 @@ bool build_children_impl(const BuildOptions *options, const BuildChildrenParams 
 static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) {
   LOG_TRACE("run_tests(%p, %p)", (void *)options, (void *)tests_command);
 
-  if (!is_fs("tests", FS_DIR)) {
-    LOG_WARN("No tests/ directory, nothing to test");
-    return true;
-  }
-
   const char      *runner  = optly_flag_value_string(tests_command, "tspec-runner");
-  OptlyPositional *targets = optly_get_positional(tests_command, "target");
+  OptlyPositional *args    = optly_get_positional(tests_command, "args");
   BuildCommand     command = {0};
 
-  LOG_VERBOSE("Running tests in tests/ with %s", runner);
-
-  if (!command_add(&command, runner) || !command_add_log_flags(&command) || !command_add(&command, "tests")) {
+  if (!command_add(&command, runner) || !command_add_log_flags(&command)) {
     return false;
   }
 
-  if (targets != NULL) {
-    for (size_t i = 0; i < targets->count; i++) {
-      if (!command_add(&command, targets->values[i])) {
+  // NOTE: Arguments go to the runner as is, in place of tests.
+  if (args != NULL && args->count > 0) {
+    for (size_t i = 0; i < args->count; i++) {
+      if (!command_add(&command, args->values[i])) {
         return false;
       }
     }
+  } else if (!is_fs("tests", FS_DIR)) {
+    LOG_WARN("No tests/ directory, nothing to test");
+    return true;
+  } else if (!command_add(&command, "tests")) {
+    return false;
   }
+
+  LOG_VERBOSE("Running tests with %s", runner);
 
   return run_command(command.args, options->dry_run) == 0;
 }
@@ -4094,7 +4095,7 @@ int main(int argc, char **argv) {
           optly_flag_string("tspec-runner", .shortname = 't', .description = "Executable used to run .tspec files", .value.as_string = BUILD_DEFAULT_TSPEC_RUNNER)
         ),
         .positionals = optly_positionals(
-          optly_positional("target", .description = "Arguments passed through to the runner", .min = 0, .max = 0)
+          optly_positional("args", .description = "Passed to the runner as is, in place of tests (put -- before flags)", .min = 0, .max = 0)
         )
       ),
       optly_command(

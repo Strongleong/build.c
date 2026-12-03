@@ -67,7 +67,7 @@ cc
 -l warn --color never tests
 
 
-:test runner_gets_targets_after_tests_dir
+:test runner_gets_arguments_instead_of_tests_dir
 :command compile
 :blob executable 2
 cc
@@ -78,7 +78,41 @@ cc
 :blob executable 19
 .side_effects/build
 :blob args 31
--s test -t echo compile/targets
+-s test -t echo tests/a tests/b
 :int return 0
-:blob stdout_contains 29
--l warn tests compile/targets
+:blob stdout 24
+-l warn tests/a tests/b
+
+
+:test runner_gets_flags_after_double_dash
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command test
+:blob executable 19
+.side_effects/build
+:blob args 36
+-s test -t echo -- -n --help tests/a
+:int return 0
+:blob stdout 26
+-l warn -n --help tests/a
+
+
+:test runner_flag_without_double_dash_is_an_error
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command test
+:blob executable 19
+.side_effects/build
+:blob args 15
+test -t echo -n
+:int return 2
+:blob stderr_contains 32
+[BUILD] ERROR   Unknown flag: -n
