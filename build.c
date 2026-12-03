@@ -224,7 +224,7 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
 
 // end of logging
 
-// start of optly.h v3.2.0 (https://github.com/strongleong/optly)
+// start of optly.h v3.2.1 (https://github.com/strongleong/optly)
 #define OPTLY_MAX_POSITIONALS    64
 #define OPTLY_FLAG_BUFFER_LENGTH 256
 #define OPTLY_MAX_ERRORS         32
@@ -648,13 +648,26 @@ static void optly_usage_flags(OptlyFlag *flags) {
 static void optly_usage_positionals(OptlyPositional *pos) {
   if (!pos) return;
 
+  int pad = 0;
+
+  for (OptlyPositional *p = pos; p->name; p++) {
+    int len = (int)strlen(p->name);
+    pad = len > pad ? len : pad;
+  }
+
   fprintf(stderr, "\nPOSITIONAL ARGUMENTS\n");
 
   for (; pos->name; pos++) {
+    fprintf(stderr, "  %-*s  ", pad, pos->name);
+
+    if (pos->description) {
+      fprintf(stderr, "%s ", pos->description);
+    }
+
     if (pos->max == 0) {
-      fprintf(stderr, "  %s  (%zu.. values)\n", pos->name, pos->min);
+      fprintf(stderr, "(%zu.. values)\n", pos->min);
     } else {
-      fprintf(stderr, "  %s  (%zu..%zu values)\n", pos->name, pos->min, pos->max);
+      fprintf(stderr, "(%zu..%zu values)\n", pos->min, pos->max);
     }
   }
 }

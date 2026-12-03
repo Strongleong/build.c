@@ -59,6 +59,23 @@ FLAGS
   -h --help  Show this message
 
 
+:test test_help_describes_args
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command help
+:blob executable 19
+.side_effects/build
+:blob args 11
+test --help
+:int return 0
+:blob stderr_contains 89
+  args  Passed to the runner as is, in place of tests (put -- before flags) (0.. values)
+
+
 :test test_with_arguments_needs_no_tests_dir
 :command compile
 :blob executable 2
