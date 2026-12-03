@@ -652,7 +652,7 @@ static void optly_usage_positionals(OptlyPositional *pos) {
 
   for (OptlyPositional *p = pos; p->name; p++) {
     int len = (int)strlen(p->name);
-    pad = len > pad ? len : pad;
+    pad     = len > pad ? len : pad;
   }
 
   fprintf(stderr, "\nPOSITIONAL ARGUMENTS\n");
@@ -4224,13 +4224,16 @@ int main(int argc, char **argv) {
 
   // CHANGEME: your targets. Extra compiler flags go to any of them:
   //   build_dir(&options, "src", "app", .flags = (const char *const[]){"-lm", NULL})
-  bool ok =
-    // A directory to one executable: ./src/{core,net}/{a.c,b.c} -> ./out/core
-    build_dir(&options, "src", "core") &&
-    // Each child of a directory to its own executable: ./examples/foo.c -> ./out/foo, ./examples/bar/{a.c,b.c} -> ./out/bar
-    build_children(&options, "examples") &&
-    // One file to one executable with the same base name: ./app.c -> ./out/app
-    build_file(&options, "app.c");
+  bool ok = true;
+
+  // A directory to one executable: ./src/{core,net}/{a.c,b.c} -> ./out/core
+  ok &= build_dir(&options, "src", "core");
+
+  // Each child of a directory to its own executable: ./examples/foo.c -> ./out/foo, ./examples/bar/{a.c,b.c} -> ./out/bar
+  ok &= build_children(&options, "examples");
+
+  // One file to one executable with the same base name: ./app.c -> ./out/app
+  ok &= build_file(&options, "app.c");
 
   if (ok) {
     /* CHANGEME: add project-specific steps after a successful build. */
