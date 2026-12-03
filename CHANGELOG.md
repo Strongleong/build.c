@@ -31,6 +31,11 @@
 - Exit codes are fixed and listed in `--help`: 0 success, 1 a build, test or
   command failed, 2 wrong command line, 3 nothing to build. An unhandled
   command exits 1 (was 2).
+- `main()` keeps only what you change: the command line, the commands and
+  the targets. Option parsing, help and the build start and end moved to
+  `build_options()`, `print_help()`, `build_begin()` and `build_end()`.
+  Targets are one `&&` chain, project steps after a successful build go in
+  `if (ok)`.
 - `run_command(argv, dry_run)` lost its `silent` parameter and `BuildOptions`
   lost `silent`: the log level decides what gets printed.
 

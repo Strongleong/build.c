@@ -153,13 +153,13 @@ typedef enum BuildLogLevel {
 
 // NOTE: The lower the level, the darker its color.
 static const char *const build_log_colors[] = {
-  "\x1b[38;5;239m",      // TRACE: dark grey
-  "\x1b[38;5;243m",      // DEBUG: grey
-  "\x1b[38;5;37m",       // VERBOSE: dark cyan
-  "\x1b[36m",            // INFO: cyan
-  "\x1b[33m",            // WARN: yellow
-  "\x1b[31m",            // ERROR: red
-  "\x1b[1;97;48;5;88m"   // FATAL: bold white on dark red
+  "\x1b[38;5;239m",     // TRACE: dark grey
+  "\x1b[38;5;243m",     // DEBUG: grey
+  "\x1b[38;5;37m",      // VERBOSE: dark cyan
+  "\x1b[36m",           // INFO: cyan
+  "\x1b[33m",           // WARN: yellow
+  "\x1b[31m",           // ERROR: red
+  "\x1b[1;97;48;5;88m"  // FATAL: bold white on dark red
 };
 
 static const char *const build_log_labels[] = {"TRACE", "DEBUG", "VERBOSE", "INFO", "WARN", "ERROR", "FATAL"};
@@ -190,8 +190,8 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
   // NOTE: Labels are padded to the longest one, VERBOSE, plus a space.
   static const char padding[] = "        ";
 
-  FILE       *stream   = level >= BUILD_LOG_WARN ? stderr : stdout;
-  const char *label    = build_log_labels[level];
+  FILE       *stream = level >= BUILD_LOG_WARN ? stderr : stdout;
+  const char *label  = build_log_labels[level];
 
   bool color = build_log_color == BUILD_COLOR_ALWAYS ||
                (build_log_color == BUILD_COLOR_AUTO && get_env("NO_COLOR") == NULL && is_terminal(stream));
@@ -2989,7 +2989,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "\n"
     "      - name: Build Strum\n"
     "        run: |\n"
-    "          git clone --depth 1 --branch " BUILD_STRUM_VERSION " https://github.com/Strongleong/Strum strum\n"
+    "          git clone --depth 1 --branch " BUILD_STRUM_VERSION
+    " https://github.com/Strongleong/Strum strum\n"
     "          cd strum\n"
     "          cc build.c -o build\n"
     "          ./build -c cc\n"
@@ -3069,7 +3070,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "\n"
     "      - name: Build Strum\n"
     "        run: |\n"
-    "          git clone --depth 1 --branch " BUILD_STRUM_VERSION " https://github.com/Strongleong/Strum strum\n"
+    "          git clone --depth 1 --branch " BUILD_STRUM_VERSION
+    " https://github.com/Strongleong/Strum strum\n"
     "          cd strum\n"
     "          cc build.c -o build\n"
     "          ./build -c cc\n"
@@ -3815,17 +3817,134 @@ static bool rebuild_if_needed(const char *compiler, int argc, char **argv) {
   return false;
 }
 
+// NOTE: Also applies the log level and color, so logging is set up once this returns.
+static BuildOptions build_options(OptlyCommand *command) {
+  LOG_TRACE("build_options(%p)", (void *)command);
+
+  BuildOptions options = {
+    .cc        = optly_flag_value_string(command, "c-compiler"),
+    .cxx       = optly_flag_value_string(command, "cpp-compiler"),
+    .outdir    = optly_flag_value_string(command, "outdir"),
+    .debug     = optly_flag_value_bool(command, "debug"),
+    .dry_run   = optly_flag_value_bool(command, "dry-run"),
+    .sanitizer = optly_flag_value_enum(command, "sanitizer"),
+  };
+
+  const char *env_cc  = get_env("CC");
+  const char *env_cxx = get_env("CXX");
+  const char *color   = optly_flag_value_enum(command, "color");
+  const char *level   = optly_flag_value_enum(command, "log-level");
+
+  if (!optly_get_flag(command, "c-compiler")->present && env_cc != NULL) {
+    options.cc = env_cc;
+  }
+
+  if (!optly_get_flag(command, "cpp-compiler")->present && env_cxx != NULL) {
+    options.cxx = env_cxx;
+  }
+
+  for (size_t i = 0; i < sizeof(build_color_names) / sizeof(build_color_names[0]); i++) {
+    if (strcmp(color, build_color_names[i]) == 0) {
+      build_log_color = (BuildColor)i;
+    }
+  }
+
+  for (size_t i = 0; i < sizeof(build_log_level_names) / sizeof(build_log_level_names[0]); i++) {
+    if (strcmp(level, build_log_level_names[i]) == 0) {
+      build_log_min_level = (BuildLogLevel)i;
+    }
+  }
+
+  if (optly_flag_value_bool(command, "verbose")) {
+    build_log_min_level = BUILD_LOG_VERBOSE;
+  }
+
+  if (optly_flag_value_bool(command, "silent")) {
+    build_log_min_level = BUILD_LOG_WARN;
+  }
+
+  LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s sanitizer=%s log_level=%s color=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.sanitizer, build_log_level_names[build_log_min_level], build_color_names[build_log_color]);
+
+  if (optly_get_flag(command, "sanitizer")->present && !options.debug) {
+    LOG_WARN("--sanitizer only applies to debug builds (-d)");
+  }
+
+  return options;
+}
+
+static BuildExit build_exit(bool ok) {
+  return ok ? BUILD_EXIT_OK : BUILD_EXIT_FAILED;
+}
+
+// NOTE: Usage of the last command on the command line, e.g. ./build release --help.
+static void print_help(OptlyCommand *command) {
+  LOG_TRACE("print_help(%p)", (void *)command);
+
+  while (command->next_command) {
+    command = command->next_command;
+  }
+
+  optly_usage(command);
+}
+
+static void coffee(void) {
+  LOG_TRACE("coffee()");
+
+  printf("         {\n");
+  printf("      {   }\n");
+  printf("       }_{ __{\n");
+  printf("    .-{   }   }-.\n");
+  printf("   (   }     {   )\n");
+  printf("   |`-.._____..-'|\n");
+  printf("   |             ;--.\n");
+  printf("   |            (__  \\\n");
+  printf("   |             | )  )\n");
+  printf("   |             |/  /\n");
+  printf("   |             /  /\n");
+  printf("   |            (  /\n");
+  printf("    \\             y'\n");
+  printf("     `-.._____..-'\n");
+}
+
+static double build_started;
+
+static bool build_begin(const BuildOptions *options) {
+  LOG_TRACE("build_begin(%p)", (void *)options);
+
+  build_started = timer_now();
+  built_count   = 0;
+
+  if (!compile_commands_open()) {
+    LOG_WARN("%s will not be updated", BUILD_COMPILE_COMMANDS);
+  }
+
+  return ensure_dir(options, options->outdir);
+}
+
+static BuildExit build_end(const BuildOptions *options, bool ok) {
+  LOG_TRACE("build_end(%p, %s)", (void *)options, ok ? "true" : "false");
+
+  if (ok && built_count == 0) {
+    LOG_WARN("No targets found; add targets in main() or source files to a configured directory");
+    LOG_WARN("Nothing to build");
+    return BUILD_EXIT_NOTHING;
+  }
+
+  if (ok && compile_commands_write(options)) {
+    LOG_INFO("Build completed (%lu target%s) in %.2fs", (unsigned long)built_count, built_count == 1 ? "" : "s", timer_now() - build_started);
+    return BUILD_EXIT_OK;
+  }
+
+  LOG_ERROR("Build failed in %.2fs", timer_now() - build_started);
+  return BUILD_EXIT_FAILED;
+}
+
 // end of business logic
 
 int main(int argc, char **argv) {
   OptlyCommand command = optly_command(
     "build",
     .description = "Build project targets",
-    .usage_post  = "Exit codes:\n"
-                   "  0  success\n"
-                   "  1  a build, test or command failed\n"
-                   "  2  wrong command line\n"
-                   "  3  nothing to build",
     .flags       = optly_flags(
       optly_flag_bool("debug", .shortname = 'd', .description = "Compile with debug flags"),
       optly_flag_enum("log-level", .shortname = 'l', .description = "Minimum log level", optly_enum_values("info", "trace", "debug", "verbose", "info", "warn", "error", "fatal")),
@@ -3886,7 +4005,13 @@ int main(int argc, char **argv) {
           )
         )
       */
-    )
+    ),
+    .usage_post =
+      "Exit codes:\n"
+      "  0  success\n"
+      "  1  a build, test or command failed\n"
+      "  2  wrong command line\n"
+      "  3  nothing to build",
   );
 
   OptlyErrors errors = optly_parse_args(argc, argv, &command);
@@ -3895,67 +4020,15 @@ int main(int argc, char **argv) {
     return BUILD_EXIT_USAGE;
   }
 
-  BuildOptions options;
-  options.cc               = optly_flag_value_string(&command, "c-compiler");
-  options.cxx              = optly_flag_value_string(&command, "cpp-compiler");
-  options.outdir           = optly_flag_value_string(&command, "outdir");
-  options.debug            = optly_flag_value_bool(&command, "debug");
-  options.dry_run          = optly_flag_value_bool(&command, "dry-run");
-  options.sanitizer        = optly_flag_value_enum(&command, "sanitizer");
-
-  const char *level = optly_flag_value_enum(&command, "log-level");
-
-  const char *color   = optly_flag_value_enum(&command, "color");
-  const char *env_cc  = get_env("CC");
-  const char *env_cxx = get_env("CXX");
-
-  for (size_t i = 0; i < sizeof(build_color_names) / sizeof(build_color_names[0]); i++) {
-    if (strcmp(color, build_color_names[i]) == 0) {
-      build_log_color = (BuildColor)i;
-    }
-  }
-
-  if (!optly_get_flag(&command, "c-compiler")->present && env_cc != NULL) {
-    options.cc = env_cc;
-  }
-
-  if (!optly_get_flag(&command, "cpp-compiler")->present && env_cxx != NULL) {
-    options.cxx = env_cxx;
-  }
-
-  for (size_t i = 0; i < sizeof(build_log_level_names) / sizeof(build_log_level_names[0]); i++) {
-    if (strcmp(level, build_log_level_names[i]) == 0) {
-      build_log_min_level = (BuildLogLevel)i;
-    }
-  }
-
-  if (optly_flag_value_bool(&command, "verbose")) {
-    build_log_min_level = BUILD_LOG_VERBOSE;
-  }
-
-  if (optly_flag_value_bool(&command, "silent")) {
-    build_log_min_level = BUILD_LOG_WARN;
-  }
-
+  BuildOptions options = build_options(&command);
   LOG_TRACE("main(%d, %p)", argc, (void *)argv);
-  LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s sanitizer=%s log_level=%s color=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.sanitizer, build_log_level_names[build_log_min_level], build_color_names[build_log_color]);
-
-  if (optly_get_flag(&command, "sanitizer")->present && !options.debug) {
-    LOG_WARN("--sanitizer only applies to debug builds (-d)");
-  }
 
   if (!rebuild_if_needed(options.cc, argc, argv)) {
     return BUILD_EXIT_FAILED;
   }
 
   if (optly_flag_value_bool(&command, "help")) {
-    OptlyCommand *help_command = &command;
-
-    while (help_command->next_command) {
-      help_command = help_command->next_command;
-    }
-
-    optly_usage(help_command);
+    print_help(&command);
     return BUILD_EXIT_OK;
   }
 
@@ -3963,39 +4036,23 @@ int main(int argc, char **argv) {
 
   if (subcommand != NULL) {
     if (optly_is_command(subcommand, "test")) {
-      return run_tests(&options, subcommand) ? BUILD_EXIT_OK : BUILD_EXIT_FAILED;
+      return build_exit(run_tests(&options, subcommand));
     }
 
     if (optly_is_command(subcommand, "bootstrap")) {
-      return bootstrap(&options, optly_flag_value_string(subcommand, "name"), optly_flag_value_string(subcommand, "github"), optly_flag_value_bool(subcommand, "stblib")) ? BUILD_EXIT_OK : BUILD_EXIT_FAILED;
+      const char *name   = optly_flag_value_string(subcommand, "name");
+      const char *github = optly_flag_value_string(subcommand, "github");
+      return build_exit(bootstrap(&options, name, github, optly_flag_value_bool(subcommand, "stblib")));
     }
 
     if (optly_is_command(subcommand, "release")) {
-      return release(
-               &options,
-               optly_flag_value_enum(subcommand, "bump"),
-               optly_flag_value_string(subcommand, "version"),
-               optly_flag_value_bool(subcommand, "force")
-             )
-               ? BUILD_EXIT_OK
-               : BUILD_EXIT_FAILED;
+      const char *bump    = optly_flag_value_enum(subcommand, "bump");
+      const char *version = optly_flag_value_string(subcommand, "version");
+      return build_exit(release(&options, bump, version, optly_flag_value_bool(subcommand, "force")));
     }
 
     if (optly_is_command(subcommand, "coffee")) {
-      printf("         {\n");
-      printf("      {   }\n");
-      printf("       }_{ __{\n");
-      printf("    .-{   }   }-.\n");
-      printf("   (   }     {   )\n");
-      printf("   |`-.._____..-'|\n");
-      printf("   |             ;--.\n");
-      printf("   |            (__  \\\n");
-      printf("   |             | )  )\n");
-      printf("   |             |/  /\n");
-      printf("   |             /  /\n");
-      printf("   |            (  /\n");
-      printf("    \\             y'\n");
-      printf("     `-.._____..-'\n");
+      coffee();
       return BUILD_EXIT_OK;
     }
 
@@ -4003,9 +4060,8 @@ int main(int argc, char **argv) {
      * Example after adding the nginx command above:
      *
      * if (optly_is_command(subcommand, "nginx")) {
-     *   const char *action = optly_flag_value_string(subcommand, "action");
-     *   char *args[] = { "systemctl", (char *)action, "nginx", NULL };
-     *   return run_command(args, false) == 0 ? 0 : 1;
+     *   char *args[] = {"systemctl", (char *)optly_flag_value_string(subcommand, "action"), "nginx", NULL};
+     *   return build_exit(run_command(args, options.dry_run) == 0);
      * }
      */
 
@@ -4013,72 +4069,25 @@ int main(int argc, char **argv) {
     return BUILD_EXIT_FAILED;
   }
 
-  double started = timer_now();
-
-  if (!ensure_dir(&options, options.outdir)) {
-    // Yes, I am using goto. Because fuck you!
-    goto failed;
+  if (!build_begin(&options)) {
+    return build_end(&options, false);
   }
 
-  built_count = 0;
+  // CHANGEME: your targets. Extra compiler flags go to any of them:
+  //   build_dir(&options, "src", "app", .flags = (const char *const[]){"-lm", NULL})
+  bool ok =
+    // A directory to one executable: ./src/{core,net}/{a.c,b.c} -> ./out/core
+    build_dir(&options, "src", "core") &&
+    // Each child of a directory to its own executable: ./examples/foo.c -> ./out/foo, ./examples/bar/{a.c,b.c} -> ./out/bar
+    build_children(&options, "examples") &&
+    // One file to one executable with the same base name: ./app.c -> ./out/app
+    build_file(&options, "app.c");
 
-  if (!compile_commands_open()) {
-    LOG_WARN("%s will not be updated", BUILD_COMPILE_COMMANDS);
+  if (ok) {
+    /* CHANGEME: add project-specific steps after a successful build. */
   }
 
-  // CHANGEME:  add root-level targets or pre-build step here.
-
-  if (
-    !build_dir(&options, "src", "core") ||
-    !build_children(&options, "examples") ||
-    !build_file(&options, "app.c")
-  ) {
-    goto failed;
-  }
-
-  /*
-   if (
-    // Build source dir to one "app" executable
-    // Example: ./src/{core,net,etc.}/{a.c, b.c} compiles to ./out/app
-
-    !build_dir(&options, "src", "app") ||
-
-    // Build each immediate child in the dir to one target:
-    // source files become individual targets; subdirectories collect recursively.
-    // Example: ./examples/foo.c -> ./out/foo
-    // Example: ./examples/bar/{a.c, b.c} -> ./out/bar
-
-    !build_children(&options, "examples") ||
-
-    // Build one C file to one executable with the same base name.
-    !build_file(&options, "app.c")
-  ) {
-    goto failed;
-  }
-
-  // Optional compiler flags can be passed to any helper:
-  // !build_dir(&options, "src", "app", .flags = (const char *const[]){"-lm", NULL});
-  */
-
-  if (built_count == 0) {
-    LOG_WARN("No targets found; add targets in main() or source files to a configured directory");
-    LOG_WARN("Nothing to build");
-    return BUILD_EXIT_NOTHING;
-  }
-
-  if (!compile_commands_write(&options)) {
-    goto failed;
-  }
-
-  /* CHANGEME: add project-specific steps after a successful build. */
-
-  LOG_INFO("Build completed (%lu target%s) in %.2fs", (unsigned long)built_count, built_count == 1 ? "" : "s", timer_now() - started);
-
-  return BUILD_EXIT_OK;
-
-failed:
-  LOG_ERROR("Build failed in %.2fs", timer_now() - started);
-  return BUILD_EXIT_FAILED;
+  return build_end(&options, ok);
 }
 
 /*
