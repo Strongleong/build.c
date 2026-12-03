@@ -26,7 +26,7 @@ cc
 :blob stdout_contains 76
 + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out/app
 
-:blob stdout_contains 47
+:blob stdout_contains 46
 [BUILD] INFO    Build completed (4 targets) in
 
 :test debug_uses_address_sanitizer_by_default
@@ -334,7 +334,7 @@ cc
 :blob stdout_contains 40
 [BUILD] TRACE   register_target("core")
 
-:blob stdout_contains 46
+:blob stdout_contains 45
 [BUILD] TRACE   read_flags("src/build.flags",
 
 :test log_level_must_be_known

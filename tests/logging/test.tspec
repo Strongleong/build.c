@@ -151,8 +151,8 @@ sh
 :blob args 47
 -c "cd .side_effects/stale && ./build -c false"
 :int return 1
-:blob stderr_contains 42
-[BUILD] ERROR   Command failed (1): false 
+:blob stderr_contains 41
+[BUILD] ERROR   Command failed (1): false
 :blob stderr_contains 42
 [BUILD] FATAL   Could not rebuild ./build
 
@@ -309,5 +309,5 @@ cc
 :int return 0
 :blob stdout_contains 32
 [BUILD] TRACE   build_file_impl(
-:blob stdout_contains 22
-, {"app.c", "(null)", 
+:blob stdout_contains 21
+, {"app.c", "(null)",

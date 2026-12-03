@@ -267,8 +267,8 @@ sed
 :blob args 31
 -n 5p .side_effects/lib/LICENSE
 :int return 0
-:blob stdout_contains 14
-Copyright (c) 
+:blob stdout_contains 13
+Copyright (c)
 :blob stdout_contains 8
  tester
 
@@ -293,8 +293,8 @@ sed
 :blob args 32
 -n 50p .side_effects/lib/mylib.h
 :int return 0
-:blob stdout_contains 14
-Copyright (c) 
+:blob stdout_contains 13
+Copyright (c)
 :blob stdout_contains 8
  tester
 
@@ -447,8 +447,8 @@ sed
 :blob args 31
 -n 5p .side_effects/app/LICENSE
 :int return 0
-:blob stdout_contains 14
-Copyright (c) 
+:blob stdout_contains 13
+Copyright (c)
 :blob stdout_contains 8
  tester
 
