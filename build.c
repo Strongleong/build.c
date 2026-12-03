@@ -161,7 +161,8 @@ static const char *const build_log_level_names[] = {"trace", "debug", "verbose",
 static BuildLogLevel build_log_min_level = BUILD_LOG_INFO;
 static bool          build_log_no_color  = false;
 
-static bool is_terminal(FILE *stream);
+static bool        is_terminal(FILE *stream);
+static const char *get_env(const char *name);
 
 static void build_log(BuildLogLevel level, const char *format, ...) {
   if (level < build_log_min_level) {
@@ -173,9 +174,8 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
 
   FILE       *stream   = level >= BUILD_LOG_WARN ? stderr : stdout;
   const char *label    = build_log_labels[level];
-  const char *no_color = getenv("NO_COLOR");
 
-  if (!build_log_no_color && (no_color == NULL || no_color[0] == '\0') && is_terminal(stream)) {
+  if (!build_log_no_color && get_env("NO_COLOR") == NULL && is_terminal(stream)) {
     fprintf(stream, "\x1b[90m[BUILD]\x1b[0m %s%s\x1b[0m%s", build_log_colors[level], label, padding + strlen(label));
   } else {
     fprintf(stream, "[BUILD] %s%s", label, padding + strlen(label));
@@ -1146,6 +1146,13 @@ typedef struct DirEntry {
   bool dir;
   bool file;
 } DirEntry;
+
+// NOTE: Returns NULL when the variable is not set or is empty.
+// NOTE: No TRACE here: build_log() calls this, so it would recurse.
+static const char *get_env(const char *name) {
+  const char *value = getenv(name);
+  return value != NULL && value[0] != '\0' ? value : NULL;
+}
 
 // NOTE: No TRACE here: build_log() calls this, so it would recurse.
 static bool is_terminal(FILE *stream) {
@@ -3046,7 +3053,7 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "\n"
     "/*\n";
 
-  const char *user                   = getenv("USER") != NULL ? getenv("USER") : getenv("USERNAME");
+  const char *user                   = get_env("USER") != NULL ? get_env("USER") : get_env("USERNAME");
   const char *github_from            = github != NULL ? NULL : "git remote 'origin'";
   char        remote[BUILD_NAME_MAX] = "";
 
