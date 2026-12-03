@@ -3766,6 +3766,7 @@ static bool release(const BuildOptions *options, const char *bump, const char *v
 
   printf("\nAll checks passed for %s.\n\n", ctx.new_tag);
   printf("Remaining manual steps:\n");
+  printf("  git add .\n");
   printf("  git commit -am 'chore: version bumped to %s'\n", ctx.new_tag);
   printf("  git tag %s\n", ctx.new_tag);
   printf("  git push origin master --tags\n");
@@ -3987,6 +3988,7 @@ int main(int argc, char **argv) {
         ),
         .usage_pre  = "Files and directories in .gitignore or build_release_skip (top of build.c) are skipped.",
         .usage_post = "After a successful release:\n"
+                      "  git add .\n"
                       "  git commit -am 'chore: version bumped to vX.Y.Z'\n"
                       "  git tag vX.Y.Z\n"
                       "  git push origin master --tags"
