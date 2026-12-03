@@ -361,15 +361,33 @@ cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
 :int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 18
+.side_effects/proj
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 49
+-rL src examples app.c build.c .side_effects/proj
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 54
+.side_effects/proj/build.c -o .side_effects/proj/build
+:int return 0
 :command build
-:blob executable 19
-.side_effects/build
-:blob args 29
--s -c cc -o .side_effects/out
+:blob executable 2
+sh
+:blob args 46
+-c "cd .side_effects/proj && ./build -s -c cc"
 :int return 0
 :blob stdout 0
 
-:file 22 .side_effects/out/core
-:file 23 .side_effects/out/hello
-:file 23 .side_effects/out/multi
-:file 21 .side_effects/out/app
+:file 27 .side_effects/proj/out/core
+:file 28 .side_effects/proj/out/hello
+:file 28 .side_effects/proj/out/multi
+:file 26 .side_effects/proj/out/app
