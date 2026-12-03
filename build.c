@@ -2506,6 +2506,17 @@ static bool changelog_version(const char *path, uint16_t version[3]) {
 }
 
 // NOTE: Adds "./build" with the compiler, outdir, debug, log level, color and sanitizer options; --dry-run is up to run_command().
+// NOTE: -l and --color when they are not the defaults. build.c and strum take the same ones.
+static bool command_add_log_flags(BuildCommand *command) {
+  LOG_TRACE("command_add_log_flags(%p)", (void *)command);
+
+  if (build_log_min_level != BUILD_LOG_INFO && (!command_add(command, "-l") || !command_add(command, build_log_level_names[build_log_min_level]))) {
+    return false;
+  }
+
+  return build_log_color == BUILD_COLOR_AUTO || (command_add(command, "--color") && command_add(command, build_color_names[build_log_color]));
+}
+
 static bool command_add_self(BuildCommand *command, const BuildOptions *options) {
   LOG_TRACE("command_add_self(%p, %p)", (void *)command, (void *)options);
 
@@ -2525,11 +2536,7 @@ static bool command_add_self(BuildCommand *command, const BuildOptions *options)
     return false;
   }
 
-  if (build_log_min_level != BUILD_LOG_INFO && (!command_add(command, "-l") || !command_add(command, build_log_level_names[build_log_min_level]))) {
-    return false;
-  }
-
-  if (build_log_color != BUILD_COLOR_AUTO && (!command_add(command, "--color") || !command_add(command, build_color_names[build_log_color]))) {
+  if (!command_add_log_flags(command)) {
     return false;
   }
 
@@ -2820,7 +2827,7 @@ static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) 
 
   LOG_VERBOSE("Running tests in tests/ with %s", runner);
 
-  if (!command_add(&command, runner) || !command_add(&command, "tests")) {
+  if (!command_add(&command, runner) || !command_add_log_flags(&command) || !command_add(&command, "tests")) {
     return false;
   }
 

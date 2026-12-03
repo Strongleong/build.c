@@ -1,0 +1,84 @@
+:test runner_gets_tests_dir
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command test
+:blob executable 19
+.side_effects/build
+:blob args 12
+test -t echo
+:int return 0
+:blob stdout 35
+[BUILD] INFO    + echo tests
+tests
+
+
+:test runner_gets_log_level
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command test
+:blob executable 19
+.side_effects/build
+:blob args 15
+-s test -t echo
+:int return 0
+:blob stdout 14
+-l warn tests
+
+
+:test runner_gets_verbose_as_log_level
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command test
+:blob executable 19
+.side_effects/build
+:blob args 15
+-v test -t echo
+:int return 0
+:blob stdout_contains 40
+[BUILD] INFO    + echo -l verbose tests
+
+
+:test runner_gets_color
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command test
+:blob executable 19
+.side_effects/build
+:blob args 29
+-s --color never test -t echo
+:int return 0
+:blob stdout 28
+-l warn --color never tests
+
+
+:test runner_gets_targets_after_tests_dir
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command test
+:blob executable 19
+.side_effects/build
+:blob args 31
+-s test -t echo compile/targets
+:int return 0
+:blob stdout_contains 29
+-l warn tests compile/targets

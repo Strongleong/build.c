@@ -2,6 +2,11 @@
 
 ## Upcoming
 
+### Changed
+
+- `./build test` passes `--log-level` and `--color` on to strum when they are
+  not the defaults, so `./build -s test` is quiet too.
+
 ## v2.0.0
 
 ### Changed
