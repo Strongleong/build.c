@@ -26,6 +26,8 @@
   DEBUG grey, TRACE dark grey. FATAL is bold white on dark red. Labels line up
   in every level.
 - `./build test` without a `tests/` directory warns and exits 0 (was an error).
+- Generated CI/CD workflows clone strum at a fixed tag (v1.2.0) instead of
+  its master.
 - `run_command(argv, dry_run)` lost its `silent` parameter and `BuildOptions`
   lost `silent`: the log level decides what gets printed.
 

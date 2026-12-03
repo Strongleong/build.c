@@ -201,6 +201,16 @@ If:
 CompileFlags:
   Add: [-DMYLIB_IMPLEMENTATION]
 
+:command strum_is_pinned
+:blob executable 4
+grep
+:blob args 105
+-h -o "git clone.*" .side_effects/lib/.github/workflows/ci.yml .side_effects/lib/.github/workflows/cd.yml
+:int return 0
+:blob stdout 158
+git clone --depth 1 --branch v1.2.0 https://github.com/Strongleong/Strum strum
+git clone --depth 1 --branch v1.2.0 https://github.com/Strongleong/Strum strum
+
 :command license_line
 :blob executable 3
 sed
@@ -370,6 +380,16 @@ If:
   PathMatch: .*\.[ch]
 CompileFlags:
   Add: [-I., -std=c99]
+
+:command strum_is_pinned
+:blob executable 4
+grep
+:blob args 105
+-h -o "git clone.*" .side_effects/app/.github/workflows/ci.yml .side_effects/app/.github/workflows/cd.yml
+:int return 0
+:blob stdout 158
+git clone --depth 1 --branch v1.2.0 https://github.com/Strongleong/Strum strum
+git clone --depth 1 --branch v1.2.0 https://github.com/Strongleong/Strum strum
 
 :command license_line
 :blob executable 3
