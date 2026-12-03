@@ -2,6 +2,8 @@
 
 ## Upcoming
 
+## v2.1.1
+
 ### Fixed
 
 - `./build test <args>` passes the arguments to the runner as is, in place of
