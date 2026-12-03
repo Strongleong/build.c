@@ -2,12 +2,15 @@
 
 ## Upcoming
 
-### Changed
+### Fixed
 
 - `./build test <args>` passes the arguments to the runner as is, in place of
   `tests` (was: after it, so the whole suite always ran). Put `--` before
   runner flags: `./build test -- -n tests/compile`. The positional is named
   `args` now (was `target`).
+
+### Changed
+
 - Bundled optly updated to v3.2.1: usage shows positional descriptions.
 
 ## v2.1.0
