@@ -1,0 +1,581 @@
+From b968338c2e2ef1a304312797e982675221906194 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 09:33:53 +1100
+Subject: [PATCH] feat: clean command
+
+Removes --outdir and compile_commands.json. remove_tree() goes bottom-up and
+removes symlinks instead of following them (list_dir() already uses lstat),
+including --outdir itself being one. An --outdir that is the project root,
+absolute or goes up with .. is refused, so a wrong -o cannot wipe anything
+outside the project.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JUbgVXHkgJA37okVM1SsM7
+---
+ CHANGELOG.md           |   7 +
+ build.c                | 128 +++++++++++++++
+ tests/clean/build.c    |   1 +
+ tests/clean/test.tspec | 365 +++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 501 insertions(+)
+ create mode 120000 tests/clean/build.c
+ create mode 100644 tests/clean/test.tspec
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 0bb59db6f9f7b816dfd25dd11ed1e0d5f4aeecc5..66b730f25d5c7ed7b1127634170246b245ad164a 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,13 @@
+
+ ## Upcoming
+
++### Added
++
++- `./build clean` removes the build output (`--outdir`) and
++  `compile_commands.json`. Symlinks are removed, never followed, and an
++  `--outdir` outside the project (`.`, `..`, an absolute path) is refused.
++  `-r` only says what it would remove.
++
+ ### Changed
+
+ - `./build test` passes `--log-level` and `--color` on to strum when they are
+diff --git a/build.c b/build.c
+index 4d55e695e386b82c6454eac9460db3d4239ead8f..334c9751618e0f4a3072b2e58af9c7bf4c3f6153 100644
+--- a/build.c
++++ b/build.c
+@@ -1233,6 +1233,39 @@ static int make_dir(const char *path) {
+ #endif
+ }
+
++// NOTE: True for the symlink itself, whatever it points to.
++static bool is_symlink(const char *path) {
++  LOG_TRACE("is_symlink(\"%s\")", path);
++
++#ifdef _WIN32
++  DWORD attributes = GetFileAttributesA(path);
++  return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
++#else
++  struct stat st;
++  return lstat(path, &st) == 0 && S_ISLNK(st.st_mode);
++#endif
++}
++
++// NOTE: Removes a file, a symlink (never what it points to) or an empty directory.
++static bool remove_entry(const char *path, bool dir) {
++  LOG_TRACE("remove_entry(\"%s\", %s)", path, dir ? "true" : "false");
++
++#ifdef _WIN32
++  // NOTE: A symlink to a directory is removed with RemoveDirectoryA, a symlink to a file with DeleteFileA.
++  if (!(dir ? RemoveDirectoryA(path) : (DeleteFileA(path) || RemoveDirectoryA(path)))) {
++    LOG_ERROR("Could not remove %s (error %lu)", path, GetLastError());
++    return false;
++  }
++#else
++  if ((dir ? rmdir(path) : unlink(path)) != 0) {
++    LOG_ERROR("Could not remove %s: %s", path, strerror(errno));
++    return false;
++  }
++#endif
++
++  return true;
++}
++
+ static int process_run(char *const argv[]) {
+   LOG_TRACE("process_run(%p)", (void *)argv);
+
+@@ -3825,6 +3858,96 @@ static bool rebuild_if_needed(const char *compiler, int argc, char **argv) {
+   return false;
+ }
+
++// NOTE: A relative path to a folder below the current one: not ".", not absolute, no "..".
++static bool path_is_inside(const char *path) {
++  LOG_TRACE("path_is_inside(\"%s\")", path);
++
++  if (path[0] == '/' || path[0] == '\\' || (path[0] != '\0' && path[1] == ':')) {
++    return false;
++  }
++
++  bool named = false;
++
++  for (const char *p = path; *p != '\0';) {
++    size_t len = strcspn(p, "/\\");
++
++    if (len == 2 && strncmp(p, "..", 2) == 0) {
++      return false;
++    }
++
++    named = named || (len > 0 && !(len == 1 && p[0] == '.'));
++    p += len + (p[len] != '\0');
++  }
++
++  return named;
++}
++
++// NOTE: Bottom-up. list_dir() does not follow symlinks, so a symlink is removed itself.
++static bool remove_tree(const char *dir) {
++  LOG_TRACE("remove_tree(\"%s\")", dir);
++
++  DirEntry entries[BUILD_MAX_ENTRIES];
++  int      listed = list_dir(dir, entries);
++
++  if (listed < 0) {
++    return false;
++  }
++
++  for (int i = 0; i < listed; i++) {
++    char path[BUILD_PATH_MAX];
++
++    if (!path_join(path, sizeof(path), dir, entries[i].name)) {
++      LOG_ERROR("Path is too long: %s/%s", dir, entries[i].name);
++      return false;
++    }
++
++    if (entries[i].dir ? !remove_tree(path) : !remove_entry(path, false)) {
++      return false;
++    }
++  }
++
++  return remove_entry(dir, true);
++}
++
++static bool clean(const BuildOptions *options) {
++  LOG_TRACE("clean(%p)", (void *)options);
++
++  if (!path_is_inside(options->outdir)) {
++    LOG_ERROR("Refusing to clean '%s': --outdir must be a folder inside the project", options->outdir);
++    return false;
++  }
++
++  const char *const paths[] = {options->outdir, BUILD_COMPILE_COMMANDS};
++  bool              cleaned = false;
++
++  for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
++    bool link = is_symlink(paths[i]);
++
++    if (!link && !is_fs(paths[i], FS_EXISTS)) {
++      continue;
++    }
++
++    cleaned = true;
++
++    if (options->dry_run) {
++      LOG_INFO("Would remove %s", paths[i]);
++      continue;
++    }
++
++    if (!link && is_fs(paths[i], FS_DIR) ? !remove_tree(paths[i]) : !remove_entry(paths[i], false)) {
++      return false;
++    }
++
++    LOG_INFO("Removed %s", paths[i]);
++  }
++
++  if (!cleaned) {
++    LOG_INFO("Nothing to clean");
++  }
++
++  return true;
++}
++
+ // NOTE: Also applies the log level and color, so logging is set up once this returns.
+ static BuildOptions build_options(OptlyCommand *command) {
+   LOG_TRACE("build_options(%p)", (void *)command);
+@@ -4000,6 +4123,7 @@ int main(int argc, char **argv) {
+                       "  git tag vX.Y.Z\n"
+                       "  git push origin master --tags"
+       ),
++      optly_command("clean", "Remove the build output (--outdir) and compile_commands.json"),
+       optly_command("coffee", "Brew some coffee")
+
+       /* CHANGEME: Add another command here, e.g.:
+@@ -4060,6 +4184,10 @@ int main(int argc, char **argv) {
+       return build_exit(release(&options, bump, version, optly_flag_value_bool(subcommand, "force")));
+     }
+
++    if (optly_is_command(subcommand, "clean")) {
++      return build_exit(clean(&options));
++    }
++
+     if (optly_is_command(subcommand, "coffee")) {
+       coffee();
+       return BUILD_EXIT_OK;
+diff --git a/tests/clean/build.c b/tests/clean/build.c
+new file mode 120000
+index 0000000000000000000000000000000000000000..35c86de06816eb86e8bb6b55adcface6d378c68c
+--- /dev/null
++++ b/tests/clean/build.c
+@@ -0,0 +1 @@
++../../build.c
+\ No newline at end of file
+diff --git a/tests/clean/test.tspec b/tests/clean/test.tspec
+new file mode 100644
+index 0000000000000000000000000000000000000000..3447d4df4203ec86864c35aee11205341d465885
+--- /dev/null
++++ b/tests/clean/test.tspec
+@@ -0,0 +1,365 @@
++:test clean_removes_outdir_and_compile_commands
++:command compile
++:blob executable 2
++cc
++:blob args 53
++-std=c99 -Wall -Wextra build.c -o .side_effects/build
++:int return 0
++:command mkdir
++:blob executable 5
++mkdir
++:blob args 51
++-p .side_effects/all/out/sub .side_effects/all/keep
++:int return 0
++:command copy
++:blob executable 2
++cp
++:blob args 36
++-L build.c .side_effects/all/build.c
++:int return 0
++:command compile_project_build
++:blob executable 2
++cc
++:blob args 52
++.side_effects/all/build.c -o .side_effects/all/build
++:int return 0
++:command fill
++:blob executable 2
++sh
++:blob args 90
++-c "cd .side_effects/all && touch out/app out/sub/obj keep/precious compile_commands.json"
++:int return 0
++:command clean
++:blob executable 2
++sh
++:blob args 42
++-c "cd .side_effects/all && ./build clean"
++:int return 0
++:blob stdout 74
++[BUILD] INFO    Removed out
++[BUILD] INFO    Removed compile_commands.json
++
++:file_missing 21 .side_effects/all/out
++:file_missing 39 .side_effects/all/compile_commands.json
++:file 25 .side_effects/all/build.c
++:file 31 .side_effects/all/keep/precious
++
++:test clean_uses_outdir_flag
++:command compile
++:blob executable 2
++cc
++:blob args 53
++-std=c99 -Wall -Wextra build.c -o .side_effects/build
++:int return 0
++:command mkdir
++:blob executable 5
++mkdir
++:blob args 53
++-p .side_effects/flag/out/sub .side_effects/flag/keep
++:int return 0
++:command copy
++:blob executable 2
++cp
++:blob args 37
++-L build.c .side_effects/flag/build.c
++:int return 0
++:command compile_project_build
++:blob executable 2
++cc
++:blob args 54
++.side_effects/flag/build.c -o .side_effects/flag/build
++:int return 0
++:command fill
++:blob executable 2
++sh
++:blob args 91
++-c "cd .side_effects/flag && touch out/app out/sub/obj keep/precious compile_commands.json"
++:int return 0
++:command other_outdir
++:blob executable 5
++mkdir
++:blob args 22
++.side_effects/flag/bin
++:int return 0
++:command clean
++:blob executable 2
++sh
++:blob args 53
++-c "cd .side_effects/flag && ./build -s -o bin clean"
++:int return 0
++:blob stdout 0
++
++:file_missing 22 .side_effects/flag/bin
++:file 26 .side_effects/flag/out/app
++
++:test nothing_to_clean
++:command compile
++:blob executable 2
++cc
++:blob args 53
++-std=c99 -Wall -Wextra build.c -o .side_effects/build
++:int return 0
++:command mkdir
++:blob executable 5
++mkdir
++:blob args 55
++-p .side_effects/empty/out/sub .side_effects/empty/keep
++:int return 0
++:command copy
++:blob executable 2
++cp
++:blob args 38
++-L build.c .side_effects/empty/build.c
++:int return 0
++:command compile_project_build
++:blob executable 2
++cc
++:blob args 56
++.side_effects/empty/build.c -o .side_effects/empty/build
++:int return 0
++:command fill
++:blob executable 2
++sh
++:blob args 92
++-c "cd .side_effects/empty && touch out/app out/sub/obj keep/precious compile_commands.json"
++:int return 0
++:command first
++:blob executable 2
++sh
++:blob args 47
++-c "cd .side_effects/empty && ./build -s clean"
++:int return 0
++:command again
++:blob executable 2
++sh
++:blob args 44
++-c "cd .side_effects/empty && ./build clean"
++:int return 0
++:blob stdout 33
++[BUILD] INFO    Nothing to clean
++
++
++:test dry_run_removes_nothing
++:command compile
++:blob executable 2
++cc
++:blob args 53
++-std=c99 -Wall -Wextra build.c -o .side_effects/build
++:int return 0
++:command mkdir
++:blob executable 5
++mkdir
++:blob args 51
++-p .side_effects/dry/out/sub .side_effects/dry/keep
++:int return 0
++:command copy
++:blob executable 2
++cp
++:blob args 36
++-L build.c .side_effects/dry/build.c
++:int return 0
++:command compile_project_build
++:blob executable 2
++cc
++:blob args 52
++.side_effects/dry/build.c -o .side_effects/dry/build
++:int return 0
++:command fill
++:blob executable 2
++sh
++:blob args 90
++-c "cd .side_effects/dry && touch out/app out/sub/obj keep/precious compile_commands.json"
++:int return 0
++:command clean
++:blob executable 2
++sh
++:blob args 45
++-c "cd .side_effects/dry && ./build -r clean"
++:int return 0
++:blob stdout 84
++[BUILD] INFO    Would remove out
++[BUILD] INFO    Would remove compile_commands.json
++
++:file 29 .side_effects/dry/out/sub/obj
++:file 39 .side_effects/dry/compile_commands.json
++
++:test symlink_inside_outdir_is_not_followed
++:command compile
++:blob executable 2
++cc
++:blob args 53
++-std=c99 -Wall -Wextra build.c -o .side_effects/build
++:int return 0
++:command mkdir
++:blob executable 5
++mkdir
++:blob args 55
++-p .side_effects/inner/out/sub .side_effects/inner/keep
++:int return 0
++:command copy
++:blob executable 2
++cp
++:blob args 38
++-L build.c .side_effects/inner/build.c
++:int return 0
++:command compile_project_build
++:blob executable 2
++cc
++:blob args 56
++.side_effects/inner/build.c -o .side_effects/inner/build
++:int return 0
++:command fill
++:blob executable 2
++sh
++:blob args 92
++-c "cd .side_effects/inner && touch out/app out/sub/obj keep/precious compile_commands.json"
++:int return 0
++:command link
++:blob executable 2
++ln
++:blob args 39
++-s ../keep .side_effects/inner/out/keep
++:int return 0
++:command clean
++:blob executable 2
++sh
++:blob args 47
++-c "cd .side_effects/inner && ./build -s clean"
++:int return 0
++:blob stdout 0
++
++:file_missing 23 .side_effects/inner/out
++:file 33 .side_effects/inner/keep/precious
++
++:test outdir_symlink_is_removed_not_followed
++:command compile
++:blob executable 2
++cc
++:blob args 53
++-std=c99 -Wall -Wextra build.c -o .side_effects/build
++:int return 0
++:command mkdir
++:blob executable 5
++mkdir
++:blob args 55
++-p .side_effects/outer/out/sub .side_effects/outer/keep
++:int return 0
++:command copy
++:blob executable 2
++cp
++:blob args 38
++-L build.c .side_effects/outer/build.c
++:int return 0
++:command compile_project_build
++:blob executable 2
++cc
++:blob args 56
++.side_effects/outer/build.c -o .side_effects/outer/build
++:int return 0
++:command fill
++:blob executable 2
++sh
++:blob args 92
++-c "cd .side_effects/outer && touch out/app out/sub/obj keep/precious compile_commands.json"
++:int return 0
++:command replace_outdir
++:blob executable 2
++sh
++:blob args 58
++-c "cd .side_effects/outer && rm -r out && ln -s keep out"
++:int return 0
++:command clean
++:blob executable 2
++sh
++:blob args 47
++-c "cd .side_effects/outer && ./build -s clean"
++:int return 0
++:blob stdout 0
++
++:file_missing 23 .side_effects/outer/out
++:file 33 .side_effects/outer/keep/precious
++
++:test outdir_outside_the_project_is_refused
++:command compile
++:blob executable 2
++cc
++:blob args 53
++-std=c99 -Wall -Wextra build.c -o .side_effects/build
++:int return 0
++:command mkdir
++:blob executable 5
++mkdir
++:blob args 57
++-p .side_effects/refuse/out/sub .side_effects/refuse/keep
++:int return 0
++:command copy
++:blob executable 2
++cp
++:blob args 39
++-L build.c .side_effects/refuse/build.c
++:int return 0
++:command compile_project_build
++:blob executable 2
++cc
++:blob args 58
++.side_effects/refuse/build.c -o .side_effects/refuse/build
++:int return 0
++:command fill
++:blob executable 2
++sh
++:blob args 93
++-c "cd .side_effects/refuse && touch out/app out/sub/obj keep/precious compile_commands.json"
++:int return 0
++:command root
++:blob executable 2
++sh
++:blob args 50
++-c "cd .side_effects/refuse && ./build -o . clean"
++:int return 1
++:blob stderr 84
++[BUILD] ERROR   Refusing to clean '.': --outdir must be a folder inside the project
++
++:command dot_slash
++:blob executable 2
++sh
++:blob args 51
++-c "cd .side_effects/refuse && ./build -o ./ clean"
++:int return 1
++:blob stderr 85
++[BUILD] ERROR   Refusing to clean './': --outdir must be a folder inside the project
++
++:command parent
++:blob executable 2
++sh
++:blob args 59
++-c "cd .side_effects/refuse && ./build -o ../missing clean"
++:int return 1
++:blob stderr 93
++[BUILD] ERROR   Refusing to clean '../missing': --outdir must be a folder inside the project
++
++:command hidden_parent
++:blob executable 2
++sh
++:blob args 66
++-c "cd .side_effects/refuse && ./build -o out/../../missing clean"
++:int return 1
++:blob stderr 100
++[BUILD] ERROR   Refusing to clean 'out/../../missing': --outdir must be a folder inside the project
++
++:command absolute
++:blob executable 2
++sh
++:blob args 75
++-c "cd .side_effects/refuse && ./build -o /nonexistent/build-c-clean clean"
++:int return 1
++:blob stderr 109
++[BUILD] ERROR   Refusing to clean '/nonexistent/build-c-clean': --outdir must be a folder inside the project
++
++:command nothing_removed
++:blob executable 2
++ls
++:blob args 28
++.side_effects/refuse/out/sub
++:int return 0
++:blob stdout_contains 3
++obj
+--
+2.43.0

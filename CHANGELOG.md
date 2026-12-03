@@ -2,6 +2,8 @@
 
 ## Upcoming
 
+## v2.1.0
+
 ### Added
 
 - `./build clean` removes the build output (`--outdir`) and
