@@ -47,6 +47,9 @@
 - `--color <auto|always|never>` (default `auto`): `auto` colors log output
   only on a terminal and when `NO_COLOR` is unset; `always` also colors pipes
   and files, e.g. CI logs.
+- Every build writes `compile_commands.json` to the project root, one entry
+  per source file, for clangd, clang-tidy and friends. A failed build keeps
+  the old one, `-r` only says it would write it.
 - `bootstrap --github <user>` (`-g`) sets the GitHub user in the README badges.
   Without it, bootstrap uses the owner of git remote `origin`, then your system
   user name, and tells you which one it picked.

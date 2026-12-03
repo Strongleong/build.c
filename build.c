@@ -119,6 +119,7 @@
 #define BUILD_GCC_CLANG_C_STANDARD   "c99"
 #define BUILD_GCC_CLANG_CPP_STANDARD "c++11"
 #define BUILD_CHANGELOG              "CHANGELOG.md"
+#define BUILD_COMPILE_COMMANDS       "compile_commands.json"
 
 static const char *const build_gcc_clang_common_flags[]  = {"-Wall", "-Wextra", NULL};
 static const char *const build_gcc_clang_release_flags[] = {"-O3", NULL};
@@ -1684,6 +1685,11 @@ typedef struct Release {
 static char   built_names[BUILD_MAX_TARGETS][BUILD_NAME_MAX];
 static size_t built_count;
 
+// NOTE: Entries for compile_commands.json, collected during the build and written when it succeeds.
+static FILE  *compile_commands;
+static size_t compile_commands_count;
+static char   compile_commands_dir[BUILD_PATH_MAX];
+
 static bool command_add(BuildCommand *command, const char *arg) {
   LOG_TRACE("command_add(%p, \"%s\")", (void *)command, LOG_STR(arg));
 
@@ -1880,6 +1886,143 @@ static int run_command(char *const argv[], bool dry_run) {
   return status;
 }
 
+static bool copy_stream_to_file(FILE *from, const char *path) {
+  LOG_TRACE("copy_stream_to_file(%p, \"%s\")", (void *)from, path);
+
+  FILE *to = fopen(path, "wb");
+
+  if (to == NULL) {
+    LOG_ERROR("Could not open %s for writing: %s", path, strerror(errno));
+    return false;
+  }
+
+  char chunk[BUILD_LINE_MAX];
+  bool ok = true;
+
+  rewind(from);
+
+  for (size_t n = fread(chunk, 1, sizeof(chunk), from); n > 0 && ok; n = fread(chunk, 1, sizeof(chunk), from)) {
+    ok = fwrite(chunk, 1, n, to) == n;
+  }
+
+  ok = fclose(to) == 0 && ok && !ferror(from);
+
+  if (!ok) {
+    LOG_ERROR("Could not write %s", path);
+  }
+
+  return ok;
+}
+
+// NOTE: No TRACE here: called for every argument.
+static void json_write_string(FILE *file, const char *text) {
+  fputc('"', file);
+
+  for (const char *p = text; *p != '\0'; p++) {
+    unsigned char c = (unsigned char)*p;
+
+    if (c == '"' || c == '\\') {
+      fprintf(file, "\\%c", c);
+    } else if (c < 0x20) {
+      fprintf(file, "\\u%04x", c);
+    } else {
+      fputc(c, file);
+    }
+  }
+
+  fputc('"', file);
+}
+
+static bool compile_commands_open(void) {
+  LOG_TRACE("compile_commands_open()");
+
+  if (getcwd(compile_commands_dir, sizeof(compile_commands_dir)) == NULL) {
+    LOG_ERROR("Could not get the current directory: %s", strerror(errno));
+    return false;
+  }
+
+  compile_commands = tmpfile();
+
+  if (compile_commands == NULL) {
+    LOG_ERROR("Could not create a temporary file: %s", strerror(errno));
+    return false;
+  }
+
+  compile_commands_count = 0;
+  fputs("[", compile_commands);
+  return true;
+}
+
+// NOTE: One entry per source file: the command of its target without the other sources, since tools expect one input.
+static void compile_commands_add(char *const argv[], const char *const sources[], const char *output) {
+  LOG_TRACE("compile_commands_add(%p, %p, \"%s\")", (void *)argv, (void *)sources, output);
+
+  if (compile_commands == NULL) {
+    return;
+  }
+
+  for (size_t i = 0; sources[i] != NULL; i++) {
+    fputs(compile_commands_count++ == 0 ? "\n  {\n    \"directory\": " : ",\n  {\n    \"directory\": ", compile_commands);
+    json_write_string(compile_commands, compile_commands_dir);
+    fputs(",\n    \"file\": ", compile_commands);
+    json_write_string(compile_commands, sources[i]);
+    fputs(",\n    \"output\": ", compile_commands);
+    json_write_string(compile_commands, output);
+    fputs(",\n    \"arguments\": [", compile_commands);
+
+    for (size_t j = 0, written = 0; argv[j] != NULL; j++) {
+      bool other_source = false;
+
+      for (size_t k = 0; sources[k] != NULL && !other_source; k++) {
+        other_source = k != i && strcmp(argv[j], sources[k]) == 0;
+      }
+
+      if (other_source) {
+        continue;
+      }
+
+      if (written++ > 0) {
+        fputs(", ", compile_commands);
+      }
+
+      json_write_string(compile_commands, argv[j]);
+    }
+
+    fputs("]\n  }", compile_commands);
+  }
+}
+
+static bool compile_commands_write(const BuildOptions *options) {
+  LOG_TRACE("compile_commands_write(%p)", (void *)options);
+
+  if (compile_commands == NULL) {
+    return true;
+  }
+
+  bool ok = true;
+
+  if (options->dry_run) {
+    LOG_VERBOSE("Would write %s", BUILD_COMPILE_COMMANDS);
+  } else {
+    fputs("\n]\n", compile_commands);
+
+    if (ferror(compile_commands)) {
+      LOG_ERROR("Could not collect entries for %s", BUILD_COMPILE_COMMANDS);
+      ok = false;
+    } else {
+      ok = copy_stream_to_file(compile_commands, BUILD_COMPILE_COMMANDS);
+    }
+
+    if (ok) {
+      LOG_VERBOSE("Wrote %s (%zu entr%s)", BUILD_COMPILE_COMMANDS, compile_commands_count, compile_commands_count == 1 ? "y" : "ies");
+    }
+  }
+
+  fclose(compile_commands);
+  compile_commands = NULL;
+  return ok;
+}
+
 static bool ensure_dir(const BuildOptions *options, const char *path) {
   LOG_TRACE("ensure_dir(%p, \"%s\")", (void *)options, path);
 
@@ -2015,6 +2158,7 @@ static bool compile_sources(const BuildOptions *options, const char *output_name
     }
   }
 
+  compile_commands_add(command.args, sources, output);
   return run_command(command.args, options->dry_run) == 0;
 }
 
@@ -2225,34 +2369,6 @@ static bool is_text_file(const char *path) {
   }
 
   return text;
-}
-
-static bool copy_stream_to_file(FILE *from, const char *path) {
-  LOG_TRACE("copy_stream_to_file(%p, \"%s\")", (void *)from, path);
-
-  FILE *to = fopen(path, "wb");
-
-  if (to == NULL) {
-    LOG_ERROR("Could not open %s for writing: %s", path, strerror(errno));
-    return false;
-  }
-
-  char chunk[BUILD_LINE_MAX];
-  bool ok = true;
-
-  rewind(from);
-
-  for (size_t n = fread(chunk, 1, sizeof(chunk), from); n > 0 && ok; n = fread(chunk, 1, sizeof(chunk), from)) {
-    ok = fwrite(chunk, 1, n, to) == n;
-  }
-
-  ok = fclose(to) == 0 && ok && !ferror(from);
-
-  if (!ok) {
-    LOG_ERROR("Could not write %s", path);
-  }
-
-  return ok;
 }
 
 // NOTE: Lines longer than BUILD_LINE_MAX are copied untouched. The file is rewritten in place only when something changed.
@@ -3906,6 +4022,10 @@ int main(int argc, char **argv) {
 
   built_count = 0;
 
+  if (!compile_commands_open()) {
+    LOG_WARN("%s will not be updated", BUILD_COMPILE_COMMANDS);
+  }
+
   // CHANGEME:  add root-level targets or pre-build step here.
 
   if (
@@ -3944,6 +4064,10 @@ int main(int argc, char **argv) {
     LOG_WARN("No targets found; add targets in main() or source files to a configured directory");
     LOG_WARN("Nothing to build");
     return BUILD_EXIT_NOTHING;
+  }
+
+  if (!compile_commands_write(&options)) {
+    goto failed;
   }
 
   /* CHANGEME: add project-specific steps after a successful build. */

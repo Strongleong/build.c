@@ -1,0 +1,188 @@
+:test build_writes_compile_commands
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 16
+.side_effects/ok
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 48
+-rL src app.c app.flags build.c .side_effects/ok
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 50
+.side_effects/ok/build.c -o .side_effects/ok/build
+:int return 0
+:command build
+:blob executable 2
+sh
+:blob args 44
+-c "cd .side_effects/ok && ./build -v -c cc"
+:int return 0
+:blob stdout_contains 56
+[BUILD] VERBOSE Wrote compile_commands.json (3 entries)
+
+:command compile_commands
+:blob executable 2
+sh
+:blob args 70
+-c "cd .side_effects/ok && sed s#$(pwd -P)#DIR# compile_commands.json"
+:int return 0
+:blob stdout 616
+[
+  {
+    "directory": "DIR",
+    "file": "src/main.c",
+    "output": "out/core",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/main.c", "-o", "out/core"]
+  },
+  {
+    "directory": "DIR",
+    "file": "src/util.c",
+    "output": "out/core",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/util.c", "-o", "out/core"]
+  },
+  {
+    "directory": "DIR",
+    "file": "app.c",
+    "output": "out/app",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "app.c", "-o", "out/app", "-DGREETING=\"hi\\there\""]
+  }
+]
+
+:command build_again
+:blob executable 2
+sh
+:blob args 44
+-c "cd .side_effects/ok && ./build -s -c cc"
+:int return 0
+:blob stdout 0
+
+:command replaced_not_appended
+:blob executable 2
+sh
+:blob args 70
+-c "cd .side_effects/ok && sed s#$(pwd -P)#DIR# compile_commands.json"
+:int return 0
+:blob stdout 616
+[
+  {
+    "directory": "DIR",
+    "file": "src/main.c",
+    "output": "out/core",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/main.c", "-o", "out/core"]
+  },
+  {
+    "directory": "DIR",
+    "file": "src/util.c",
+    "output": "out/core",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/util.c", "-o", "out/core"]
+  },
+  {
+    "directory": "DIR",
+    "file": "app.c",
+    "output": "out/app",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "app.c", "-o", "out/app", "-DGREETING=\"hi\\there\""]
+  }
+]
+
+
+:test failed_build_keeps_old_compile_commands
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 20
+.side_effects/failed
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 52
+-rL src app.c app.flags build.c .side_effects/failed
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 58
+.side_effects/failed/build.c -o .side_effects/failed/build
+:int return 0
+:command build
+:blob executable 2
+sh
+:blob args 48
+-c "cd .side_effects/failed && ./build -s -c cc"
+:int return 0
+:command break_app
+:blob executable 2
+sh
+:blob args 46
+-c "echo broken >> .side_effects/failed/app.c"
+:int return 0
+:command build_fails
+:blob executable 2
+sh
+:blob args 48
+-c "cd .side_effects/failed && ./build -s -c cc"
+:int return 1
+:command compile_commands
+:blob executable 2
+sh
+:blob args 74
+-c "cd .side_effects/failed && sed s#$(pwd -P)#DIR# compile_commands.json"
+:int return 0
+:blob stdout 616
+[
+  {
+    "directory": "DIR",
+    "file": "src/main.c",
+    "output": "out/core",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/main.c", "-o", "out/core"]
+  },
+  {
+    "directory": "DIR",
+    "file": "src/util.c",
+    "output": "out/core",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/util.c", "-o", "out/core"]
+  },
+  {
+    "directory": "DIR",
+    "file": "app.c",
+    "output": "out/app",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "app.c", "-o", "out/app", "-DGREETING=\"hi\\there\""]
+  }
+]
+
+
+:test dry_run_does_not_write_compile_commands
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 32
+-r -v -c cc -o .side_effects/out
+:int return 0
+:blob stdout_contains 50
+[BUILD] VERBOSE Would write compile_commands.json
+
+:file_missing 21 compile_commands.json
