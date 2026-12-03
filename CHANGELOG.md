@@ -33,9 +33,9 @@
   builds of `release`.
 - Logging everywhere: `trace` shows every function call with its arguments,
   `debug` and `verbose` show what build.c decides and does along the way.
-- `--no-color` turns off colored log output. So does the `NO_COLOR`
-  environment variable, and so does writing to anything that is not a
-  terminal (a file, a pipe, an editor's build panel).
+- `--color <auto|always|never>` (default `auto`): `auto` colors log output
+  only on a terminal and when `NO_COLOR` is unset; `always` also colors pipes
+  and files, e.g. CI logs.
 - `bootstrap --github <user>` (`-g`) sets the GitHub user in the README badges.
   Without it, bootstrap uses the owner of git remote `origin`, then your system
   user name, and tells you which one it picked.

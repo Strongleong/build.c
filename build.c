@@ -165,8 +165,17 @@ static const char *const build_log_labels[] = {"TRACE", "DEBUG", "VERBOSE", "INF
 // NOTE: Names for --log-level, in BuildLogLevel order.
 static const char *const build_log_level_names[] = {"trace", "debug", "verbose", "info", "warn", "error", "fatal"};
 
+typedef enum BuildColor {
+  BUILD_COLOR_AUTO,
+  BUILD_COLOR_ALWAYS,
+  BUILD_COLOR_NEVER
+} BuildColor;
+
+// NOTE: Names for --color, in BuildColor order.
+static const char *const build_color_names[] = {"auto", "always", "never"};
+
 static BuildLogLevel build_log_min_level = BUILD_LOG_INFO;
-static bool          build_log_no_color  = false;
+static BuildColor    build_log_color     = BUILD_COLOR_AUTO;
 
 static bool        is_terminal(FILE *stream);
 static const char *get_env(const char *name);
@@ -182,7 +191,10 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
   FILE       *stream   = level >= BUILD_LOG_WARN ? stderr : stdout;
   const char *label    = build_log_labels[level];
 
-  if (!build_log_no_color && get_env("NO_COLOR") == NULL && is_terminal(stream)) {
+  bool color = build_log_color == BUILD_COLOR_ALWAYS ||
+               (build_log_color == BUILD_COLOR_AUTO && get_env("NO_COLOR") == NULL && is_terminal(stream));
+
+  if (color) {
     fprintf(stream, "\x1b[90m[BUILD]\x1b[0m %s%s\x1b[0m%s", build_log_colors[level], label, padding + strlen(label));
   } else {
     fprintf(stream, "[BUILD] %s%s", label, padding + strlen(label));
@@ -2373,7 +2385,7 @@ static bool command_add_self(BuildCommand *command, const BuildOptions *options)
     return false;
   }
 
-  if (build_log_no_color && !command_add(command, "--no-color")) {
+  if (build_log_color != BUILD_COLOR_AUTO && (!command_add(command, "--color") || !command_add(command, build_color_names[build_log_color]))) {
     return false;
   }
 
@@ -3654,7 +3666,7 @@ int main(int argc, char **argv) {
       optly_flag_enum("log-level", .shortname = 'l', .description = "Minimum log level", optly_enum_values("info", "trace", "debug", "verbose", "info", "warn", "error", "fatal")),
       optly_flag_bool("verbose", .shortname = 'v', .description = "Shorthand for --log-level verbose"),
       optly_flag_bool("silent", .shortname = 's', .description = "Shorthand for --log-level warn"),
-      optly_flag_bool("no-color", .description = "Never color log output (also: NO_COLOR environment variable)"),
+      optly_flag_enum("color", .description = "Color log output (auto: on a terminal, unless NO_COLOR is set)", optly_enum_values("auto", "auto", "always", "never")),
       optly_flag_string("outdir", .shortname = 'o', .description = "Set output directory", .value.as_string = BUILD_DEFAULT_OUTDIR),
       optly_flag_string("c-compiler", .shortname = 'c', .description = "Set C compiler (or $CC)", .value.as_string = BUILD_DEFAULT_CC),
       optly_flag_string("cpp-compiler", .shortname = 'x', .description = "Set C++ compiler (or $CXX)", .value.as_string = BUILD_DEFAULT_CXX),
@@ -3728,10 +3740,15 @@ int main(int argc, char **argv) {
 
   const char *level = optly_flag_value_enum(&command, "log-level");
 
-  build_log_no_color = optly_flag_value_bool(&command, "no-color");
-
+  const char *color   = optly_flag_value_enum(&command, "color");
   const char *env_cc  = get_env("CC");
   const char *env_cxx = get_env("CXX");
+
+  for (size_t i = 0; i < sizeof(build_color_names) / sizeof(build_color_names[0]); i++) {
+    if (strcmp(color, build_color_names[i]) == 0) {
+      build_log_color = (BuildColor)i;
+    }
+  }
 
   if (!optly_get_flag(&command, "c-compiler")->present && env_cc != NULL) {
     options.cc = env_cc;
@@ -3756,7 +3773,7 @@ int main(int argc, char **argv) {
   }
 
   LOG_TRACE("main(%d, %p)", argc, (void *)argv);
-  LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s thread_sanitizer=%s log_level=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.thread_sanitizer ? "yes" : "no", build_log_level_names[build_log_min_level]);
+  LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s thread_sanitizer=%s log_level=%s color=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.thread_sanitizer ? "yes" : "no", build_log_level_names[build_log_min_level], build_color_names[build_log_color]);
 
   if (!rebuild_if_needed(options.cc, argc, argv)) {
     return 1;

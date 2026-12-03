@@ -132,7 +132,7 @@ cc
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d -l verbose
 
 
-:test forwards_no_color_to_child_builds
+:test forwards_color_to_child_builds
 :command compile
 :blob executable 2
 cc
@@ -142,14 +142,14 @@ cc
 :command dry_run
 :blob executable 19
 .side_effects/build
-:blob args 68
--r --no-color -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
+:blob args 71
+-r --color never -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:blob stdout_contains 71
-[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out --no-color
-
 :blob stdout_contains 74
-[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d --no-color
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out --color never
+
+:blob stdout_contains 77
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d --color never
 
 
 :test needs_bump_or_version

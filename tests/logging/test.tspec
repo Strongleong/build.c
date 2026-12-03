@@ -203,7 +203,7 @@ NO_COLOR= .side_effects/terminal .side_effects/build -r -o .side_effects/out
 [90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
 
 
-:test no_color_flag_turns_colors_off
+:test color_never_turns_colors_off
 :command compile
 :blob executable 2
 cc
@@ -219,11 +219,62 @@ cc
 :command dry_run
 :blob executable 3
 env
-:blob args 89
--u NO_COLOR .side_effects/terminal .side_effects/build -r --no-color -o .side_effects/out
+:blob args 92
+-u NO_COLOR .side_effects/terminal .side_effects/build -r --color never -o .side_effects/out
 :int return 0
 :blob stdout_contains 58
 [BUILD] INFO    Would create directory: .side_effects/out
+
+
+:test color_always_colors_a_pipe
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 38
+-r --color always -o .side_effects/out
+:int return 0
+:blob stdout_contains 76
+[90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
+
+
+:test color_always_beats_no_color_env
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 3
+env
+:blob args 69
+NO_COLOR=1 .side_effects/build -r --color always -o .side_effects/out
+:int return 0
+:blob stdout_contains 76
+[90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
+
+
+:test color_must_be_known
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 12
+--color loud
+:int return 2
+:blob stderr 54
+[BUILD] ERROR   Invalid enum value 'loud' for --color
 
 
 :test pipe_gets_plain_text
