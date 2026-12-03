@@ -142,14 +142,15 @@ typedef enum BuildLogLevel {
 
 // CHANGEME: Colors of logging levels
 
+// NOTE: The lower the level, the darker its color.
 static const char *const build_log_colors[] = {
-  "\x1b[90m",      // TRACE: dark grey
-  "\x1b[34m",      // DEBUG: blue
-  "\x1b[94m",      // VERBOSE: bright blue
-  "\x1b[36m",      // INFO: cyan
-  "\x1b[33m",      // WARN: yellow
-  "\x1b[31m",      // ERROR: red
-  "\x1b[1;97;41m"  // FATAL: bold white on red
+  "\x1b[38;5;239m",      // TRACE: dark grey
+  "\x1b[38;5;243m",      // DEBUG: grey
+  "\x1b[38;5;37m",       // VERBOSE: dark cyan
+  "\x1b[36m",            // INFO: cyan
+  "\x1b[33m",            // WARN: yellow
+  "\x1b[31m",            // ERROR: red
+  "\x1b[1;97;48;5;88m"   // FATAL: bold white on dark red
 };
 
 static const char *const build_log_labels[] = {"TRACE", "DEBUG", "VERBOSE", "INFO", "WARN", "ERROR", "FATAL"};

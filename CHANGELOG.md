@@ -11,8 +11,9 @@
 - `bootstrap --stblib` (`-l`) is now boolean flag that marks your project
    as STB-style library. To provide name for the library use `--name` flag
 - `-s` (`--silent`) is now a shorthand for `--log-level warn`.
-- Log levels below INFO got their own colors: TRACE dark grey, DEBUG blue,
-  VERBOSE bright blue. FATAL is white on red. Labels line up in every level.
+- Log levels get darker the lower they are: INFO cyan, VERBOSE dark cyan,
+  DEBUG grey, TRACE dark grey. FATAL is bold white on dark red. Labels line up
+  in every level.
 - `run_command(argv, dry_run)` lost its `silent` parameter and `BuildOptions`
   lost `silent`: the log level decides what gets printed.
 
