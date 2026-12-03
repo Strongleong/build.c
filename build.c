@@ -1233,6 +1233,37 @@ static int make_dir(const char *path) {
 #endif
 }
 
+static bool is_symlink(const char *path) {
+  LOG_TRACE("is_symlink(\"%s\")", path);
+
+#ifdef _WIN32
+  DWORD attributes = GetFileAttributesA(path);
+  return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+#else
+  struct stat st;
+  return lstat(path, &st) == 0 && S_ISLNK(st.st_mode);
+#endif
+}
+
+static bool remove_entry(const char *path, bool dir) {
+  LOG_TRACE("remove_entry(\"%s\", %s)", path, dir ? "true" : "false");
+
+#ifdef _WIN32
+  // NOTE: A symlink to a directory is removed with RemoveDirectoryA, a symlink to a file with DeleteFileA.
+  if (!(dir ? RemoveDirectoryA(path) : (DeleteFileA(path) || RemoveDirectoryA(path)))) {
+    LOG_ERROR("Could not remove %s (error %lu)", path, GetLastError());
+    return false;
+  }
+#else
+  if ((dir ? rmdir(path) : unlink(path)) != 0) {
+    LOG_ERROR("Could not remove %s: %s", path, strerror(errno));
+    return false;
+  }
+#endif
+
+  return true;
+}
+
 static int process_run(char *const argv[]) {
   LOG_TRACE("process_run(%p)", (void *)argv);
 
@@ -3825,6 +3856,96 @@ static bool rebuild_if_needed(const char *compiler, int argc, char **argv) {
   return false;
 }
 
+static bool path_is_inside(const char *path) {
+  LOG_TRACE("path_is_inside(\"%s\")", path);
+
+  if (path[0] == '/' || path[0] == '\\' || (path[0] != '\0' && path[1] == ':')) {
+    return false;
+  }
+
+  bool named = false;
+
+  for (const char *p = path; *p != '\0';) {
+    size_t len = strcspn(p, "/\\");
+
+    if (len == 2 && strncmp(p, "..", 2) == 0) {
+      return false;
+    }
+
+    named = named || (len > 0 && !(len == 1 && p[0] == '.'));
+    p += len + (p[len] != '\0');
+  }
+
+  return named;
+}
+
+// NOTE: Does not follow symlinks but remove them
+static bool remove_tree(const char *dir) {
+  LOG_TRACE("remove_tree(\"%s\")", dir);
+
+  DirEntry entries[BUILD_MAX_ENTRIES];
+  int      listed = list_dir(dir, entries);
+
+  if (listed < 0) {
+    return false;
+  }
+
+  for (int i = 0; i < listed; i++) {
+    char path[BUILD_PATH_MAX];
+
+    if (!path_join(path, sizeof(path), dir, entries[i].name)) {
+      LOG_ERROR("Path is too long: %s/%s", dir, entries[i].name);
+      return false;
+    }
+
+    if (entries[i].dir ? !remove_tree(path) : !remove_entry(path, false)) {
+      return false;
+    }
+  }
+
+  return remove_entry(dir, true);
+}
+
+static bool clean(const BuildOptions *options) {
+  LOG_TRACE("clean(%p)", (void *)options);
+
+  if (!path_is_inside(options->outdir)) {
+    LOG_ERROR("Refusing to clean '%s': --outdir must be a folder inside the project", options->outdir);
+    return false;
+  }
+
+  const char *const paths[] = {options->outdir, BUILD_COMPILE_COMMANDS};
+
+  bool cleaned = false;
+
+  for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+    bool link = is_symlink(paths[i]);
+
+    if (!link && !is_fs(paths[i], FS_EXISTS)) {
+      continue;
+    }
+
+    cleaned = true;
+
+    if (options->dry_run) {
+      LOG_INFO("Would remove %s", paths[i]);
+      continue;
+    }
+
+    if (!link && is_fs(paths[i], FS_DIR) ? !remove_tree(paths[i]) : !remove_entry(paths[i], false)) {
+      return false;
+    }
+
+    LOG_INFO("Removed %s", paths[i]);
+  }
+
+  if (!cleaned) {
+    LOG_INFO("Nothing to clean");
+  }
+
+  return true;
+}
+
 // NOTE: Also applies the log level and color, so logging is set up once this returns.
 static BuildOptions build_options(OptlyCommand *command) {
   LOG_TRACE("build_options(%p)", (void *)command);
@@ -4000,6 +4121,7 @@ int main(int argc, char **argv) {
                       "  git tag vX.Y.Z\n"
                       "  git push origin master --tags"
       ),
+      optly_command("clean", "Remove the build output (--outdir) and compile_commands.json"),
       optly_command("coffee", "Brew some coffee")
 
       /* CHANGEME: Add another command here, e.g.:
@@ -4058,6 +4180,10 @@ int main(int argc, char **argv) {
       const char *bump    = optly_flag_value_enum(subcommand, "bump");
       const char *version = optly_flag_value_string(subcommand, "version");
       return build_exit(release(&options, bump, version, optly_flag_value_bool(subcommand, "force")));
+    }
+
+    if (optly_is_command(subcommand, "clean")) {
+      return build_exit(clean(&options));
     }
 
     if (optly_is_command(subcommand, "coffee")) {

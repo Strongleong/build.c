@@ -1,0 +1,365 @@
+:test clean_removes_outdir_and_compile_commands
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 51
+-p .side_effects/all/out/sub .side_effects/all/keep
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 36
+-L build.c .side_effects/all/build.c
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 52
+.side_effects/all/build.c -o .side_effects/all/build
+:int return 0
+:command fill
+:blob executable 2
+sh
+:blob args 90
+-c "cd .side_effects/all && touch out/app out/sub/obj keep/precious compile_commands.json"
+:int return 0
+:command clean
+:blob executable 2
+sh
+:blob args 42
+-c "cd .side_effects/all && ./build clean"
+:int return 0
+:blob stdout 74
+[BUILD] INFO    Removed out
+[BUILD] INFO    Removed compile_commands.json
+
+:file_missing 21 .side_effects/all/out
+:file_missing 39 .side_effects/all/compile_commands.json
+:file 25 .side_effects/all/build.c
+:file 31 .side_effects/all/keep/precious
+
+:test clean_uses_outdir_flag
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 53
+-p .side_effects/flag/out/sub .side_effects/flag/keep
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 37
+-L build.c .side_effects/flag/build.c
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 54
+.side_effects/flag/build.c -o .side_effects/flag/build
+:int return 0
+:command fill
+:blob executable 2
+sh
+:blob args 91
+-c "cd .side_effects/flag && touch out/app out/sub/obj keep/precious compile_commands.json"
+:int return 0
+:command other_outdir
+:blob executable 5
+mkdir
+:blob args 22
+.side_effects/flag/bin
+:int return 0
+:command clean
+:blob executable 2
+sh
+:blob args 53
+-c "cd .side_effects/flag && ./build -s -o bin clean"
+:int return 0
+:blob stdout 0
+
+:file_missing 22 .side_effects/flag/bin
+:file 26 .side_effects/flag/out/app
+
+:test nothing_to_clean
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 55
+-p .side_effects/empty/out/sub .side_effects/empty/keep
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 38
+-L build.c .side_effects/empty/build.c
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 56
+.side_effects/empty/build.c -o .side_effects/empty/build
+:int return 0
+:command fill
+:blob executable 2
+sh
+:blob args 92
+-c "cd .side_effects/empty && touch out/app out/sub/obj keep/precious compile_commands.json"
+:int return 0
+:command first
+:blob executable 2
+sh
+:blob args 47
+-c "cd .side_effects/empty && ./build -s clean"
+:int return 0
+:command again
+:blob executable 2
+sh
+:blob args 44
+-c "cd .side_effects/empty && ./build clean"
+:int return 0
+:blob stdout 33
+[BUILD] INFO    Nothing to clean
+
+
+:test dry_run_removes_nothing
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 51
+-p .side_effects/dry/out/sub .side_effects/dry/keep
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 36
+-L build.c .side_effects/dry/build.c
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 52
+.side_effects/dry/build.c -o .side_effects/dry/build
+:int return 0
+:command fill
+:blob executable 2
+sh
+:blob args 90
+-c "cd .side_effects/dry && touch out/app out/sub/obj keep/precious compile_commands.json"
+:int return 0
+:command clean
+:blob executable 2
+sh
+:blob args 45
+-c "cd .side_effects/dry && ./build -r clean"
+:int return 0
+:blob stdout 84
+[BUILD] INFO    Would remove out
+[BUILD] INFO    Would remove compile_commands.json
+
+:file 29 .side_effects/dry/out/sub/obj
+:file 39 .side_effects/dry/compile_commands.json
+
+:test symlink_inside_outdir_is_not_followed
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 55
+-p .side_effects/inner/out/sub .side_effects/inner/keep
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 38
+-L build.c .side_effects/inner/build.c
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 56
+.side_effects/inner/build.c -o .side_effects/inner/build
+:int return 0
+:command fill
+:blob executable 2
+sh
+:blob args 92
+-c "cd .side_effects/inner && touch out/app out/sub/obj keep/precious compile_commands.json"
+:int return 0
+:command link
+:blob executable 2
+ln
+:blob args 39
+-s ../keep .side_effects/inner/out/keep
+:int return 0
+:command clean
+:blob executable 2
+sh
+:blob args 47
+-c "cd .side_effects/inner && ./build -s clean"
+:int return 0
+:blob stdout 0
+
+:file_missing 23 .side_effects/inner/out
+:file 33 .side_effects/inner/keep/precious
+
+:test outdir_symlink_is_removed_not_followed
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 55
+-p .side_effects/outer/out/sub .side_effects/outer/keep
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 38
+-L build.c .side_effects/outer/build.c
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 56
+.side_effects/outer/build.c -o .side_effects/outer/build
+:int return 0
+:command fill
+:blob executable 2
+sh
+:blob args 92
+-c "cd .side_effects/outer && touch out/app out/sub/obj keep/precious compile_commands.json"
+:int return 0
+:command replace_outdir
+:blob executable 2
+sh
+:blob args 58
+-c "cd .side_effects/outer && rm -r out && ln -s keep out"
+:int return 0
+:command clean
+:blob executable 2
+sh
+:blob args 47
+-c "cd .side_effects/outer && ./build -s clean"
+:int return 0
+:blob stdout 0
+
+:file_missing 23 .side_effects/outer/out
+:file 33 .side_effects/outer/keep/precious
+
+:test outdir_outside_the_project_is_refused
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command mkdir
+:blob executable 5
+mkdir
+:blob args 57
+-p .side_effects/refuse/out/sub .side_effects/refuse/keep
+:int return 0
+:command copy
+:blob executable 2
+cp
+:blob args 39
+-L build.c .side_effects/refuse/build.c
+:int return 0
+:command compile_project_build
+:blob executable 2
+cc
+:blob args 58
+.side_effects/refuse/build.c -o .side_effects/refuse/build
+:int return 0
+:command fill
+:blob executable 2
+sh
+:blob args 93
+-c "cd .side_effects/refuse && touch out/app out/sub/obj keep/precious compile_commands.json"
+:int return 0
+:command root
+:blob executable 2
+sh
+:blob args 50
+-c "cd .side_effects/refuse && ./build -o . clean"
+:int return 1
+:blob stderr 84
+[BUILD] ERROR   Refusing to clean '.': --outdir must be a folder inside the project
+
+:command dot_slash
+:blob executable 2
+sh
+:blob args 51
+-c "cd .side_effects/refuse && ./build -o ./ clean"
+:int return 1
+:blob stderr 85
+[BUILD] ERROR   Refusing to clean './': --outdir must be a folder inside the project
+
+:command parent
+:blob executable 2
+sh
+:blob args 59
+-c "cd .side_effects/refuse && ./build -o ../missing clean"
+:int return 1
+:blob stderr 93
+[BUILD] ERROR   Refusing to clean '../missing': --outdir must be a folder inside the project
+
+:command hidden_parent
+:blob executable 2
+sh
+:blob args 66
+-c "cd .side_effects/refuse && ./build -o out/../../missing clean"
+:int return 1
+:blob stderr 100
+[BUILD] ERROR   Refusing to clean 'out/../../missing': --outdir must be a folder inside the project
+
+:command absolute
+:blob executable 2
+sh
+:blob args 75
+-c "cd .side_effects/refuse && ./build -o /nonexistent/build-c-clean clean"
+:int return 1
+:blob stderr 109
+[BUILD] ERROR   Refusing to clean '/nonexistent/build-c-clean': --outdir must be a folder inside the project
+
+:command nothing_removed
+:blob executable 2
+ls
+:blob args 28
+.side_effects/refuse/out/sub
+:int return 0
+:blob stdout_contains 3
+obj

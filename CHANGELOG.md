@@ -2,6 +2,13 @@
 
 ## Upcoming
 
+### Added
+
+- `./build clean` removes the build output (`--outdir`) and
+  `compile_commands.json`. Symlinks are removed, never followed, and an
+  `--outdir` outside the project (`.`, `..`, an absolute path) is refused.
+  `-r` only says what it would remove.
+
 ### Changed
 
 - `./build test` passes `--log-level` and `--color` on to strum when they are
