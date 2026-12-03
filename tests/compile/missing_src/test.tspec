@@ -14,3 +14,5 @@ cc
 :blob stderr_contains 53
 [BUILD] ERROR   Source directory does not exist: src
 
+:blob stderr_contains 31
+[BUILD] ERROR   Build failed in
