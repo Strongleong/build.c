@@ -28,6 +28,9 @@
 - `./build test` without a `tests/` directory warns and exits 0 (was an error).
 - Generated CI/CD workflows clone strum at a fixed tag (v1.2.0) instead of
   its master.
+- Exit codes are fixed and listed in `--help`: 0 success, 1 a build, test or
+  command failed, 2 wrong command line, 3 nothing to build. An unhandled
+  command exits 1 (was 2).
 - `run_command(argv, dry_run)` lost its `silent` parameter and `BuildOptions`
   lost `silent`: the log level decides what gets printed.
 

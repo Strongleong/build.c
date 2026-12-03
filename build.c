@@ -1641,6 +1641,14 @@ typedef struct BuildOptions {
   const char *sanitizer;
 } BuildOptions;
 
+// NOTE: Exit codes of ./build, also listed in --help.
+typedef enum BuildExit {
+  BUILD_EXIT_OK      = 0,
+  BUILD_EXIT_FAILED  = 1,
+  BUILD_EXIT_USAGE   = 2,
+  BUILD_EXIT_NOTHING = 3
+} BuildExit;
+
 typedef struct BuildCommand {
   char  *args[BUILD_MAX_ARGS];
   size_t count;
@@ -3697,6 +3705,11 @@ int main(int argc, char **argv) {
   OptlyCommand command = optly_command(
     "build",
     .description = "Build project targets",
+    .usage_post  = "Exit codes:\n"
+                   "  0  success\n"
+                   "  1  a build, test or command failed\n"
+                   "  2  wrong command line\n"
+                   "  3  nothing to build",
     .flags       = optly_flags(
       optly_flag_bool("debug", .shortname = 'd', .description = "Compile with debug flags"),
       optly_flag_enum("log-level", .shortname = 'l', .description = "Minimum log level", optly_enum_values("info", "trace", "debug", "verbose", "info", "warn", "error", "fatal")),
@@ -3763,7 +3776,7 @@ int main(int argc, char **argv) {
   OptlyErrors errors = optly_parse_args(argc, argv, &command);
 
   if (errors.count > 0) {
-    return 2;
+    return BUILD_EXIT_USAGE;
   }
 
   BuildOptions options;
@@ -3816,7 +3829,7 @@ int main(int argc, char **argv) {
   }
 
   if (!rebuild_if_needed(options.cc, argc, argv)) {
-    return 1;
+    return BUILD_EXIT_FAILED;
   }
 
   if (optly_flag_value_bool(&command, "help")) {
@@ -3827,18 +3840,18 @@ int main(int argc, char **argv) {
     }
 
     optly_usage(help_command);
-    return 0;
+    return BUILD_EXIT_OK;
   }
 
   OptlyCommand *subcommand = command.next_command;
 
   if (subcommand != NULL) {
     if (optly_is_command(subcommand, "test")) {
-      return run_tests(&options, subcommand) ? 0 : 1;
+      return run_tests(&options, subcommand) ? BUILD_EXIT_OK : BUILD_EXIT_FAILED;
     }
 
     if (optly_is_command(subcommand, "bootstrap")) {
-      return bootstrap(&options, optly_flag_value_string(subcommand, "name"), optly_flag_value_string(subcommand, "github"), optly_flag_value_bool(subcommand, "stblib")) ? 0 : 1;
+      return bootstrap(&options, optly_flag_value_string(subcommand, "name"), optly_flag_value_string(subcommand, "github"), optly_flag_value_bool(subcommand, "stblib")) ? BUILD_EXIT_OK : BUILD_EXIT_FAILED;
     }
 
     if (optly_is_command(subcommand, "release")) {
@@ -3848,8 +3861,8 @@ int main(int argc, char **argv) {
                optly_flag_value_string(subcommand, "version"),
                optly_flag_value_bool(subcommand, "force")
              )
-               ? 0
-               : 1;
+               ? BUILD_EXIT_OK
+               : BUILD_EXIT_FAILED;
     }
 
     if (optly_is_command(subcommand, "coffee")) {
@@ -3867,7 +3880,7 @@ int main(int argc, char **argv) {
       printf("   |            (  /\n");
       printf("    \\             y'\n");
       printf("     `-.._____..-'\n");
-      return 0;
+      return BUILD_EXIT_OK;
     }
 
     /* CHANGEME: handle project-specific commands declared in command.commands.
@@ -3881,7 +3894,7 @@ int main(int argc, char **argv) {
      */
 
     LOG_FATAL("Unhandled command: %s", subcommand->name);
-    return 2;
+    return BUILD_EXIT_FAILED;
   }
 
   double started = timer_now();
@@ -3930,18 +3943,18 @@ int main(int argc, char **argv) {
   if (built_count == 0) {
     LOG_WARN("No targets found; add targets in main() or source files to a configured directory");
     LOG_WARN("Nothing to build");
-    return 3;
+    return BUILD_EXIT_NOTHING;
   }
 
   /* CHANGEME: add project-specific steps after a successful build. */
 
   LOG_INFO("Build completed (%lu target%s) in %.2fs", (unsigned long)built_count, built_count == 1 ? "" : "s", timer_now() - started);
 
-  return 0;
+  return BUILD_EXIT_OK;
 
 failed:
   LOG_ERROR("Build failed in %.2fs", timer_now() - started);
-  return 1;
+  return BUILD_EXIT_FAILED;
 }
 
 /*
