@@ -4,6 +4,10 @@ Crappy self-conained C/C++ build system that I build myself in C99
 
 For better one use [nob.h](https://github.com/tsoding/nob.h) by @Tsoding
 
+[![.github/workflows/ci.yml](https://github.com/Strongleong/build.c/actions/workflows/ci.yml/badge.svg)](https://github.com/Strongleong/build.c/actions/workflows/ci.yml)
+
+[![.github/workflows/cd.yml](https://github.com/Strongleong/build.c/actions/workflows/cd.yml/badge.svg)](https://github.com/Strongleong/build.c/actions/workflows/cd.yml)
+
 ## How to use
 
 Just copy it to your project and use it.
