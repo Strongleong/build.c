@@ -14,10 +14,10 @@ docs/notes.txt .side_effects/notes.txt
 :command dry_run
 :blob executable 19
 .side_effects/build
-:blob args 46
--r -c cc -o .side_effects/out release -b patch
+:blob args 53
+-r -c cc -x c++ -o .side_effects/out release -b patch
 :int return 0
-:blob stdout 861
+:blob stdout 853
   [X] CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v41.41.42
 [BUILD] INFO    Would update CHANGELOG.md
@@ -40,8 +40,8 @@ docs/notes.txt .side_effects/notes.txt
 - #define DEMO_VERSION "v41.41.41"
 + #define DEMO_VERSION "v41.41.42"
 [BUILD] INFO    Would update ./include/demo.h
-[BUILD] INFO    + ./build -c cc -x clang++ -o .side_effects/out
-[BUILD] INFO    + ./build -c cc -x clang++ -o .side_effects/out -d
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d
 
 All checks passed for v41.41.42.
 
@@ -89,18 +89,18 @@ docs/notes.txt .side_effects/notes.txt
 :command dry_run
 :blob executable 19
 .side_effects/build
-:blob args 50
--r -c cc -o .side_effects/out release -v 42.0.0 -f
+:blob args 57
+-r -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:blob stdout 559
+:blob stdout 551
   [X] CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v42.0.0
 [BUILD] INFO    Would update CHANGELOG.md
 [BUILD] INFO    Would update ./crlf.txt
 [BUILD] INFO    Would update ./docs/notes.txt
 [BUILD] INFO    Would update ./include/demo.h
-[BUILD] INFO    + ./build -c cc -x clang++ -o .side_effects/out
-[BUILD] INFO    + ./build -c cc -x clang++ -o .side_effects/out -d
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d
 
 All checks passed for v42.0.0.
 
@@ -122,14 +122,14 @@ cc
 :command dry_run
 :blob executable 19
 .side_effects/build
-:blob args 61
--r -l verbose -c cc -o .side_effects/out release -v 42.0.0 -f
+:blob args 68
+-r -l verbose -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:blob stdout_contains 75
-[BUILD] INFO    + ./build -c cc -x clang++ -o .side_effects/out -l verbose
+:blob stdout_contains 71
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -l verbose
 
-:blob stdout_contains 78
-[BUILD] INFO    + ./build -c cc -x clang++ -o .side_effects/out -d -l verbose
+:blob stdout_contains 74
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d -l verbose
 
 
 :test forwards_no_color_to_child_builds
@@ -142,14 +142,14 @@ cc
 :command dry_run
 :blob executable 19
 .side_effects/build
-:blob args 61
--r --no-color -c cc -o .side_effects/out release -v 42.0.0 -f
+:blob args 68
+-r --no-color -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:blob stdout_contains 75
-[BUILD] INFO    + ./build -c cc -x clang++ -o .side_effects/out --no-color
+:blob stdout_contains 71
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out --no-color
 
-:blob stdout_contains 78
-[BUILD] INFO    + ./build -c cc -x clang++ -o .side_effects/out -d --no-color
+:blob stdout_contains 74
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d --no-color
 
 
 :test needs_bump_or_version

@@ -104,8 +104,15 @@
 
 #define BUILD_VERSION_TAG_MAX sizeof("v65535.65535.65535")
 
-#define BUILD_DEFAULT_CC             "clang"
-#define BUILD_DEFAULT_CXX            "clang++"
+// NOTE: $CC and $CXX win over these when -c and -x are not given.
+#ifdef _WIN32
+#define BUILD_DEFAULT_CC  "clang"
+#define BUILD_DEFAULT_CXX "clang++"
+#else
+#define BUILD_DEFAULT_CC  "cc"
+#define BUILD_DEFAULT_CXX "c++"
+#endif
+
 #define BUILD_DEFAULT_OUTDIR         "out"
 #define BUILD_DEFAULT_TSPEC_RUNNER   "strum"
 #define BUILD_GCC_CLANG_C_STANDARD   "c99"
@@ -3649,8 +3656,8 @@ int main(int argc, char **argv) {
       optly_flag_bool("silent", .shortname = 's', .description = "Shorthand for --log-level warn"),
       optly_flag_bool("no-color", .description = "Never color log output (also: NO_COLOR environment variable)"),
       optly_flag_string("outdir", .shortname = 'o', .description = "Set output directory", .value.as_string = BUILD_DEFAULT_OUTDIR),
-      optly_flag_string("c-compiler", .shortname = 'c', .description = "Set C compiler", .value.as_string = BUILD_DEFAULT_CC),
-      optly_flag_string("cpp-compiler", .shortname = 'x', .description = "Set C++ compiler", .value.as_string = BUILD_DEFAULT_CXX),
+      optly_flag_string("c-compiler", .shortname = 'c', .description = "Set C compiler (or $CC)", .value.as_string = BUILD_DEFAULT_CC),
+      optly_flag_string("cpp-compiler", .shortname = 'x', .description = "Set C++ compiler (or $CXX)", .value.as_string = BUILD_DEFAULT_CXX),
       optly_flag_bool("dry-run", .shortname = 'r', .description = "Show commands without running them"),
       optly_flag_bool("thread-sanitizer", .shortname = 't', .description = "Use thread sanitizer instead of address sanitizer")
     ),
@@ -3722,6 +3729,17 @@ int main(int argc, char **argv) {
   const char *level = optly_flag_value_enum(&command, "log-level");
 
   build_log_no_color = optly_flag_value_bool(&command, "no-color");
+
+  const char *env_cc  = get_env("CC");
+  const char *env_cxx = get_env("CXX");
+
+  if (!optly_get_flag(&command, "c-compiler")->present && env_cc != NULL) {
+    options.cc = env_cc;
+  }
+
+  if (!optly_get_flag(&command, "cpp-compiler")->present && env_cxx != NULL) {
+    options.cxx = env_cxx;
+  }
 
   for (size_t i = 0; i < sizeof(build_log_level_names) / sizeof(build_log_level_names[0]); i++) {
     if (strcmp(level, build_log_level_names[i]) == 0) {

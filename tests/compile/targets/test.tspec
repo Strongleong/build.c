@@ -27,7 +27,71 @@ cc
 + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out/app
 
 :blob stdout_contains 47
-[BUILD] INFO    Build completed (4 targets) in 
+[BUILD] INFO    Build completed (4 targets) in
+
+:test cc_env_sets_the_default_compiler
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 3
+env
+:blob args 51
+CC=mycc .side_effects/build -r -o .side_effects/out
+:int return 0
+:blob stdout_contains 15
++ mycc -std=c99
+
+:test compiler_flag_beats_cc_env
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 3
+env
+:blob args 58
+CC=mycc .side_effects/build -r -c gcc -o .side_effects/out
+:int return 0
+:blob stdout_contains 14
++ gcc -std=c99
+
+:test cc_is_the_default_without_env
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 3
+env
+:blob args 49
+-u CC .side_effects/build -r -o .side_effects/out
+:int return 0
+:blob stdout_contains 13
++ cc -std=c99
+
+:test empty_cc_env_is_ignored
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 3
+env
+:blob args 47
+CC= .side_effects/build -r -o .side_effects/out
+:int return 0
+:blob stdout_contains 13
++ cc -std=c99
 
 :test debug_uses_thread_sanitizer
 :command compile
@@ -177,7 +241,7 @@ cc
 [BUILD] TRACE   register_target("core")
 
 :blob stdout_contains 46
-[BUILD] TRACE   read_flags("src/build.flags", 
+[BUILD] TRACE   read_flags("src/build.flags",
 
 :test log_level_must_be_known
 :command compile
