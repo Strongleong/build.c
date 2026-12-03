@@ -17,7 +17,7 @@ docs/notes.txt .side_effects/notes.txt
 :blob args 53
 -r -c cc -x c++ -o .side_effects/out release -b patch
 :int return 0
-:blob stdout 853
+:blob stdout 865
   [X] CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v41.41.42
 [BUILD] INFO    Would update CHANGELOG.md
@@ -46,6 +46,7 @@ docs/notes.txt .side_effects/notes.txt
 All checks passed for v41.41.42.
 
 Remaining manual steps:
+  git add .
   git commit -am 'chore: version bumped to v41.41.42'
   git tag v41.41.42
   git push origin master --tags
@@ -92,7 +93,7 @@ docs/notes.txt .side_effects/notes.txt
 :blob args 57
 -r -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:blob stdout 551
+:blob stdout 563
   [X] CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v42.0.0
 [BUILD] INFO    Would update CHANGELOG.md
@@ -105,6 +106,7 @@ docs/notes.txt .side_effects/notes.txt
 All checks passed for v42.0.0.
 
 Remaining manual steps:
+  git add .
   git commit -am 'chore: version bumped to v42.0.0'
   git tag v42.0.0
   git push origin master --tags
