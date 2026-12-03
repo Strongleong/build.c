@@ -2,6 +2,8 @@
 
 ## Upcoming
 
+## v2.0.0
+
 ### Changed
 
 - `--sanitizer <address|thread|undefined|none>` (default `address`) replaces
