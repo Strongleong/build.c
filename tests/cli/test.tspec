@@ -1,0 +1,112 @@
+:test root_usage_shows_command_as_optional
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command help
+:blob executable 19
+.side_effects/build
+:blob args 6
+--help
+:int return 0
+:blob stderr_contains 31
+Usage: build [FLAGS] [COMMAND]
+
+
+:test subcommand_usage_shows_the_path_and_aligned_flags
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command help
+:blob executable 19
+.side_effects/build
+:blob args 14
+release --help
+:int return 0
+:blob stderr_contains 29
+Usage: build release [FLAGS]
+
+:blob stderr_contains 43
+  -b --bump [major|minor|patch]  Bump type
+
+:blob stderr_contains 76
+  -v --version <str>             Exact new version X.Y.Z (wins over --bump)
+
+:blob stderr_contains 51
+  -h --help                      Show this message
+
+
+:test command_without_flags_has_no_blank_line_under_flags
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command help
+:blob executable 19
+.side_effects/build
+:blob args 13
+coffee --help
+:int return 0
+:blob stderr_contains 37
+FLAGS
+  -h --help  Show this message
+
+
+:test unknown_flag_is_an_error
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command unknown
+:blob executable 19
+.side_effects/build
+:blob args 6
+--nope
+:int return 2
+:blob stderr 37
+[BUILD] ERROR   Unknown flag: --nope
+
+
+:test flag_of_build_after_a_command_gets_a_hint
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command misplaced
+:blob executable 19
+.side_effects/build
+:blob args 19
+release -r -b patch
+:int return 2
+:blob stderr 78
+[BUILD] ERROR   Unknown flag: -r (a flag of 'build', put it before 'release')
+
+
+:test value_of_a_misplaced_flag_is_not_taken_for_a_command
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command misplaced
+:blob executable 19
+.side_effects/build
+:blob args 16
+bootstrap -c gcc
+:int return 2
+:blob stderr 134
+[BUILD] ERROR   Unknown flag: -c (a flag of 'build', put it before 'bootstrap')
+[BUILD] ERROR   Required flag '--name' is not present
+
