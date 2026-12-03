@@ -59,6 +59,25 @@ FLAGS
   -h --help  Show this message
 
 
+:test test_without_tests_dir_warns_and_succeeds
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command test
+:blob executable 19
+.side_effects/build
+:blob args 4
+test
+:int return 0
+:blob stdout 0
+
+:blob stderr 53
+[BUILD] WARN    No tests/ directory, nothing to test
+
+
 :test unknown_flag_is_an_error
 :command compile
 :blob executable 2

@@ -2684,8 +2684,8 @@ static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) 
   LOG_TRACE("run_tests(%p, %p)", (void *)options, (void *)tests_command);
 
   if (!is_fs("tests", FS_DIR)) {
-    LOG_ERROR("No tests/ directory in the project root");
-    return false;
+    LOG_WARN("No tests/ directory, nothing to test");
+    return true;
   }
 
   const char      *runner  = optly_flag_value_string(tests_command, "tspec-runner");

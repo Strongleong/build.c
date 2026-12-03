@@ -25,6 +25,7 @@
 - Log levels get darker the lower they are: INFO cyan, VERBOSE dark cyan,
   DEBUG grey, TRACE dark grey. FATAL is bold white on dark red. Labels line up
   in every level.
+- `./build test` without a `tests/` directory warns and exits 0 (was an error).
 - `run_command(argv, dry_run)` lost its `silent` parameter and `BuildOptions`
   lost `silent`: the log level decides what gets printed.
 
