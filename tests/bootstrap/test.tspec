@@ -1,9 +1,13 @@
+:version 2
+
 :test dry_run_lists_scaffold
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -11,10 +15,10 @@ cc
 :blob args 19
 -r bootstrap -n app
 :int return 0
-:blob stdout_contains 58
+:text stdout_contains 58
 ' (your system user name), fix LICENSE:5 if that is wrong
 
-:blob stdout_contains 590
+:text stdout_contains 590
 [BUILD] INFO    Would create directory: src
 [BUILD] INFO    Would create directory: .github
 [BUILD] INFO    Would create directory: .github/workflows
@@ -37,6 +41,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -44,13 +50,13 @@ cc
 :blob args 24
 -r bootstrap -n mylib -l
 :int return 0
-:blob stdout_contains 58
+:text stdout_contains 58
 ' (your system user name), fix LICENSE:5 if that is wrong
 
-:blob stdout_contains 53
+:text stdout_contains 53
 [BUILD] INFO    Same copyright line is in mylib.h:50
 
-:blob stdout_contains 633
+:text stdout_contains 633
 [BUILD] INFO    Would create directory: src
 [BUILD] INFO    Would create directory: .github
 [BUILD] INFO    Would create directory: .github/workflows
@@ -74,6 +80,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -81,7 +89,7 @@ cc
 :blob args 12
 -r bootstrap
 :int return 0
-:blob stdout_contains 99
+:text stdout_contains 99
 [BUILD] INFO    Project name is 'bootstrap' (the folder name), pass --name <name> if that is wrong
 
 
@@ -91,6 +99,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -109,6 +119,8 @@ build.c .side_effects/noname/build.c
 cc
 :blob args 58
 .side_effects/noname/build.c -o .side_effects/noname/build
+:blob args@windows 62
+.side_effects/noname/build.c -o .side_effects/noname/build.exe
 :int return 0
 :command bootstrap
 :blob executable 2
@@ -116,7 +128,7 @@ sh
 :blob args 69
 -c "cd .side_effects/noname && USER=tester ./build bootstrap -g octo"
 :int return 0
-:blob stdout_contains 96
+:text stdout_contains 96
 [BUILD] INFO    Project name is 'noname' (the folder name), pass --name <name> if that is wrong
 
 :file_contains 30 .side_effects/noname/README.md 395
@@ -141,6 +153,8 @@ cc -o build build.c
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -148,7 +162,7 @@ cc
 :blob args 316
 -r bootstrap -n xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 :int return 1
-:blob stderr 343
+:text stderr 343
 [BUILD] ERROR   Project name is too long: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 
@@ -158,6 +172,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -165,7 +181,7 @@ cc
 :blob args 25
 -r bootstrap -n my-lib -l
 :int return 1
-:blob stderr 66
+:text stderr 66
 [BUILD] ERROR   Library name must be a valid C identifier: my-lib
 
 
@@ -175,6 +191,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -193,6 +211,8 @@ build.c .side_effects/lib/build.c
 cc
 :blob args 52
 .side_effects/lib/build.c -o .side_effects/lib/build
+:blob args@windows 56
+.side_effects/lib/build.c -o .side_effects/lib/build.exe
 :int return 0
 :command bootstrap
 :blob executable 2
@@ -200,10 +220,10 @@ sh
 :blob args 78
 -c "cd .side_effects/lib && USER=tester ./build bootstrap -n mylib -l -g octo"
 :int return 0
-:blob stdout_contains 101
+:text stdout_contains 101
 [BUILD] INFO    Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
 
-:blob stdout_contains 53
+:text stdout_contains 53
 [BUILD] INFO    Same copyright line is in mylib.h:50
 
 :file 25 .side_effects/lib/LICENSE
@@ -257,7 +277,7 @@ grep
 :blob args 105
 -h -o "git clone.*" .side_effects/lib/.github/workflows/ci.yml .side_effects/lib/.github/workflows/cd.yml
 :int return 0
-:blob stdout 158
+:text stdout 158
 git clone --depth 1 --branch v1.2.0 https://github.com/Strongleong/Strum strum
 git clone --depth 1 --branch v1.2.0 https://github.com/Strongleong/Strum strum
 
@@ -269,7 +289,7 @@ sed
 :int return 0
 :blob stdout_contains 13
 Copyright (c)
-:blob stdout_contains 8
+:text stdout_contains 8
  tester
 
 :command compile_main
@@ -277,6 +297,8 @@ Copyright (c)
 cc
 :blob args 116
 -std=c99 -Wall -Wextra -pedantic -Werror -I.side_effects/lib .side_effects/lib/src/main.c -o .side_effects/lib/hello
+:blob args@windows 120
+-std=c99 -Wall -Wextra -pedantic -Werror -I.side_effects/lib .side_effects/lib/src/main.c -o .side_effects/lib/hello.exe
 :int return 0
 :command run_main
 :blob executable 23
@@ -284,7 +306,7 @@ cc
 :blob args 0
 
 :int return 0
-:blob stdout 14
+:text stdout 14
 Hello, World!
 
 :command header_line
@@ -295,7 +317,7 @@ sed
 :int return 0
 :blob stdout_contains 13
 Copyright (c)
-:blob stdout_contains 8
+:text stdout_contains 8
  tester
 
 :command compile_cpp
@@ -303,6 +325,8 @@ Copyright (c)
 c++
 :blob args 82
 -Wall -Wextra -Werror -I.side_effects/lib hello.cpp -o .side_effects/lib/hello_cpp
+:blob args@windows 86
+-Wall -Wextra -Werror -I.side_effects/lib hello.cpp -o .side_effects/lib/hello_cpp.exe
 :int return 0
 :command run_cpp
 :blob executable 27
@@ -310,7 +334,7 @@ c++
 :blob args 0
 
 :int return 0
-:blob stdout 20
+:text stdout 20
 Hello, World!
 0.0.0
 
@@ -320,7 +344,7 @@ sh
 :blob args 78
 -c "cd .side_effects/lib && USER=tester ./build bootstrap -n mylib -l -g octo"
 :int return 0
-:blob stdout 533
+:text stdout 533
 [BUILD] INFO    Skipping existing file: LICENSE
 [BUILD] INFO    Skipping existing file: README.md
 [BUILD] INFO    Skipping existing file: src/main.c
@@ -341,6 +365,8 @@ sh
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -359,6 +385,8 @@ build.c .side_effects/app/build.c
 cc
 :blob args 52
 .side_effects/app/build.c -o .side_effects/app/build
+:blob args@windows 56
+.side_effects/app/build.c -o .side_effects/app/build.exe
 :int return 0
 :command github_falls_back_to_user
 :blob executable 2
@@ -366,7 +394,7 @@ sh
 :blob args 108
 -c "cd .side_effects/app && GIT_CEILING_DIRECTORIES=$(dirname $PWD) USER=tester ./build -r bootstrap -n app"
 :int return 0
-:blob stdout_contains 128
+:text stdout_contains 128
 [BUILD] INFO    GitHub user in README.md badges is 'tester' (from your system user name), pass --github <user> if that is wrong
 
 :command git_init
@@ -387,10 +415,10 @@ sh
 :blob args 65
 -c "cd .side_effects/app && USER=tester ./build bootstrap -n app"
 :int return 0
-:blob stdout_contains 101
+:text stdout_contains 101
 [BUILD] INFO    Copyright holder is 'tester' (your system user name), fix LICENSE:5 if that is wrong
 
-:blob stdout_contains 124
+:text stdout_contains 124
 [BUILD] INFO    GitHub user in README.md badges is 'octo' (from git remote 'origin'), pass --github <user> if that is wrong
 
 :file 25 .side_effects/app/LICENSE
@@ -437,7 +465,7 @@ grep
 :blob args 105
 -h -o "git clone.*" .side_effects/app/.github/workflows/ci.yml .side_effects/app/.github/workflows/cd.yml
 :int return 0
-:blob stdout 158
+:text stdout 158
 git clone --depth 1 --branch v1.2.0 https://github.com/Strongleong/Strum strum
 git clone --depth 1 --branch v1.2.0 https://github.com/Strongleong/Strum strum
 
@@ -449,7 +477,7 @@ sed
 :int return 0
 :blob stdout_contains 13
 Copyright (c)
-:blob stdout_contains 8
+:text stdout_contains 8
  tester
 
 :command compile_main
@@ -457,6 +485,8 @@ Copyright (c)
 cc
 :blob args 116
 -std=c99 -Wall -Wextra -pedantic -Werror -I.side_effects/app .side_effects/app/src/main.c -o .side_effects/app/hello
+:blob args@windows 120
+-std=c99 -Wall -Wextra -pedantic -Werror -I.side_effects/app .side_effects/app/src/main.c -o .side_effects/app/hello.exe
 :int return 0
 :command run_main
 :blob executable 23
@@ -464,7 +494,7 @@ cc
 :blob args 0
 
 :int return 0
-:blob stdout 14
+:text stdout 14
 Hello, World!
 
 :command no_header
@@ -479,7 +509,7 @@ sh
 :blob args 65
 -c "cd .side_effects/app && USER=tester ./build bootstrap -n app"
 :int return 0
-:blob stdout 485
+:text stdout 485
 [BUILD] INFO    Skipping existing file: LICENSE
 [BUILD] INFO    Skipping existing file: README.md
 [BUILD] INFO    Skipping existing file: src/main.c

@@ -39,6 +39,8 @@
   flags, commands and positionals. `optly_parse_args()` returns the number
   of errors.
 - `write_file()` takes a string; `WRITE_FILE()` is gone.
+- The tests are tspec version 2 and run on Windows too, with MinGW and with
+  MSVC. They need strum v1.4.0.
 
 ## v2.1.1
 

@@ -1,9 +1,13 @@
+:version 2
+
 :test changelog_section_without_items_is_rejected
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command release
 :blob executable 19
@@ -11,6 +15,6 @@ cc
 :blob args 19
 -r release -b patch
 :int return 1
-:blob stderr 94
+:text stderr 94
 [BUILD] ERROR   CHANGELOG.md: every '### ' section under '## Upcoming' needs a '- ' list item
 

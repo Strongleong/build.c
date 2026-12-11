@@ -1,9 +1,13 @@
+:version 2
+
 :test clean_removes_outdir_and_compile_commands
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -22,6 +26,8 @@ cp
 cc
 :blob args 52
 .side_effects/all/build.c -o .side_effects/all/build
+:blob args@windows 56
+.side_effects/all/build.c -o .side_effects/all/build.exe
 :int return 0
 :command fill
 :blob executable 2
@@ -35,7 +41,7 @@ sh
 :blob args 42
 -c "cd .side_effects/all && ./build clean"
 :int return 0
-:blob stdout 74
+:text stdout 74
 [BUILD] INFO    Removed out
 [BUILD] INFO    Removed compile_commands.json
 
@@ -50,6 +56,8 @@ sh
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -68,6 +76,8 @@ cp
 cc
 :blob args 54
 .side_effects/flag/build.c -o .side_effects/flag/build
+:blob args@windows 58
+.side_effects/flag/build.c -o .side_effects/flag/build.exe
 :int return 0
 :command fill
 :blob executable 2
@@ -98,6 +108,8 @@ sh
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -116,6 +128,8 @@ cp
 cc
 :blob args 56
 .side_effects/empty/build.c -o .side_effects/empty/build
+:blob args@windows 60
+.side_effects/empty/build.c -o .side_effects/empty/build.exe
 :int return 0
 :command fill
 :blob executable 2
@@ -135,7 +149,7 @@ sh
 :blob args 44
 -c "cd .side_effects/empty && ./build clean"
 :int return 0
-:blob stdout 33
+:text stdout 33
 [BUILD] INFO    Nothing to clean
 
 
@@ -145,6 +159,8 @@ sh
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -163,6 +179,8 @@ cp
 cc
 :blob args 52
 .side_effects/dry/build.c -o .side_effects/dry/build
+:blob args@windows 56
+.side_effects/dry/build.c -o .side_effects/dry/build.exe
 :int return 0
 :command fill
 :blob executable 2
@@ -176,7 +194,7 @@ sh
 :blob args 45
 -c "cd .side_effects/dry && ./build -r clean"
 :int return 0
-:blob stdout 84
+:text stdout 84
 [BUILD] INFO    Would remove out
 [BUILD] INFO    Would remove compile_commands.json
 
@@ -189,6 +207,8 @@ sh
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -207,6 +227,8 @@ cp
 cc
 :blob args 56
 .side_effects/inner/build.c -o .side_effects/inner/build
+:blob args@windows 60
+.side_effects/inner/build.c -o .side_effects/inner/build.exe
 :int return 0
 :command fill
 :blob executable 2
@@ -237,6 +259,8 @@ sh
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -255,6 +279,8 @@ cp
 cc
 :blob args 56
 .side_effects/outer/build.c -o .side_effects/outer/build
+:blob args@windows 60
+.side_effects/outer/build.c -o .side_effects/outer/build.exe
 :int return 0
 :command fill
 :blob executable 2
@@ -285,6 +311,8 @@ sh
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -303,6 +331,8 @@ cp
 cc
 :blob args 58
 .side_effects/refuse/build.c -o .side_effects/refuse/build
+:blob args@windows 62
+.side_effects/refuse/build.c -o .side_effects/refuse/build.exe
 :int return 0
 :command fill
 :blob executable 2
@@ -316,7 +346,7 @@ sh
 :blob args 50
 -c "cd .side_effects/refuse && ./build -o . clean"
 :int return 1
-:blob stderr 84
+:text stderr 84
 [BUILD] ERROR   Refusing to clean '.': --outdir must be a folder inside the project
 
 :command dot_slash
@@ -325,7 +355,7 @@ sh
 :blob args 51
 -c "cd .side_effects/refuse && ./build -o ./ clean"
 :int return 1
-:blob stderr 85
+:text stderr 85
 [BUILD] ERROR   Refusing to clean './': --outdir must be a folder inside the project
 
 :command parent
@@ -334,7 +364,7 @@ sh
 :blob args 59
 -c "cd .side_effects/refuse && ./build -o ../missing clean"
 :int return 1
-:blob stderr 93
+:text stderr 93
 [BUILD] ERROR   Refusing to clean '../missing': --outdir must be a folder inside the project
 
 :command hidden_parent
@@ -343,7 +373,7 @@ sh
 :blob args 66
 -c "cd .side_effects/refuse && ./build -o out/../../missing clean"
 :int return 1
-:blob stderr 100
+:text stderr 100
 [BUILD] ERROR   Refusing to clean 'out/../../missing': --outdir must be a folder inside the project
 
 :command absolute
@@ -351,9 +381,14 @@ sh
 sh
 :blob args 75
 -c "cd .side_effects/refuse && ./build -o /nonexistent/build-c-clean clean"
+:blob args@windows 77
+-c "cd .side_effects/refuse && ./build -o C:/nonexistent/build-c-clean clean"
 :int return 1
-:blob stderr 109
+:text stderr 109
 [BUILD] ERROR   Refusing to clean '/nonexistent/build-c-clean': --outdir must be a folder inside the project
+
+:text stderr@windows 111
+[BUILD] ERROR   Refusing to clean 'C:/nonexistent/build-c-clean': --outdir must be a folder inside the project
 
 :command nothing_removed
 :blob executable 2

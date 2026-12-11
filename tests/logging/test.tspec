@@ -1,15 +1,23 @@
+:version 2
+
 :test terminal_gets_a_color_per_level
+:only posix
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command compile_terminal
+:only posix
 :blob executable 2
 cc
 :blob args 62
 -std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:blob args@windows 66
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal.exe
 :int return 0
 :command trace
 :blob executable 3
@@ -31,17 +39,23 @@ env
 
 
 :test terminal_errors_are_colored
+:only posix
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command compile_terminal
+:only posix
 :blob executable 2
 cc
 :blob args 62
 -std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:blob args@windows 66
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal.exe
 :int return 0
 :command unknown_level
 :blob executable 3
@@ -59,6 +73,8 @@ env
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command missing_value
 :blob executable 19
@@ -66,7 +82,7 @@ cc
 :blob args 2
 -o
 :int return 2
-:blob stderr 45
+:text stderr 45
 [BUILD] ERROR   Flag --outdir requires value
 
 
@@ -76,6 +92,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -88,6 +106,8 @@ mkdir
 cc
 :blob args 36
 build.c -o .side_effects/alone/build
+:blob args@windows 40
+build.c -o .side_effects/alone/build.exe
 :int return 0
 :command run_without_build_c
 :blob executable 2
@@ -95,16 +115,20 @@ sh
 :blob args 38
 -c "cd .side_effects/alone && ./build"
 :int return 1
-:blob stderr 66
+:text stderr 66
 [BUILD] FATAL   Could not stat build.c: No such file or directory
 
 :command compile_terminal
+:only posix
 :blob executable 2
 cc
 :blob args 62
 -std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:blob args@windows 66
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal.exe
 :int return 0
 :command run_without_build_c_in_terminal
+:only posix
 :blob executable 3
 env
 :blob args 76
@@ -120,6 +144,8 @@ env
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command mkdir
 :blob executable 5
@@ -138,6 +164,8 @@ build.c .side_effects/stale/build.c
 cc
 :blob args 56
 .side_effects/stale/build.c -o .side_effects/stale/build
+:blob args@windows 60
+.side_effects/stale/build.c -o .side_effects/stale/build.exe
 :int return 0
 :command make_build_c_newer
 :blob executable 5
@@ -153,22 +181,32 @@ sh
 :int return 1
 :blob stderr_contains 41
 [BUILD] ERROR   Command failed (1): false
-:blob stderr_contains 42
+:text stderr_contains@posix 42
 [BUILD] FATAL   Could not rebuild ./build
 
+:blob stderr_contains@windows 33
+[BUILD] FATAL   Could not rebuild
+:blob stderr_contains@windows 29
+.side_effects\stale\build.exe
 
 :test no_color_env_turns_colors_off
+:only posix
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command compile_terminal
+:only posix
 :blob executable 2
 cc
 :blob args 62
 -std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:blob args@windows 66
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal.exe
 :int return 0
 :command dry_run
 :blob executable 3
@@ -176,22 +214,28 @@ env
 :blob args 77
 NO_COLOR=1 .side_effects/terminal .side_effects/build -r -o .side_effects/out
 :int return 0
-:blob stdout_contains 58
+:text stdout_contains 58
 [BUILD] INFO    Would create directory: .side_effects/out
 
 
 :test empty_no_color_env_keeps_colors
+:only posix
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command compile_terminal
+:only posix
 :blob executable 2
 cc
 :blob args 62
 -std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:blob args@windows 66
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal.exe
 :int return 0
 :command dry_run
 :blob executable 3
@@ -209,12 +253,17 @@ NO_COLOR= .side_effects/terminal .side_effects/build -r -o .side_effects/out
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command compile_terminal
+:only posix
 :blob executable 2
 cc
 :blob args 62
 -std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal
+:blob args@windows 66
+-std=c99 -Wall -Wextra ../terminal.c -o .side_effects/terminal.exe
 :int return 0
 :command dry_run
 :blob executable 3
@@ -222,7 +271,7 @@ env
 :blob args 92
 -u NO_COLOR .side_effects/terminal .side_effects/build -r --color never -o .side_effects/out
 :int return 0
-:blob stdout_contains 58
+:text stdout_contains 58
 [BUILD] INFO    Would create directory: .side_effects/out
 
 
@@ -232,6 +281,8 @@ env
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -249,6 +300,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 3
@@ -266,6 +319,8 @@ NO_COLOR=1 .side_effects/build -r --color always -o .side_effects/out
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -273,7 +328,7 @@ cc
 :blob args 12
 --color loud
 :int return 2
-:blob stderr 54
+:text stderr 54
 [BUILD] ERROR   Invalid enum value 'loud' for --color
 
 
@@ -283,6 +338,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -290,7 +347,7 @@ cc
 :blob args 23
 -r -o .side_effects/out
 :int return 0
-:blob stdout_contains 58
+:text stdout_contains 58
 [BUILD] INFO    Would create directory: .side_effects/out
 
 
@@ -300,6 +357,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19

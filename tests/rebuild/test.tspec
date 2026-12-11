@@ -1,9 +1,13 @@
+:version 2
+
 :test a_failed_rebuild_keeps_the_old_binary
 :command prepare
 :blob executable 2
 sh
 :blob args 196
 -c "mkdir -p .side_effects/failed && cp build.c .side_effects/failed/build.c && cc .side_effects/failed/build.c -o .side_effects/failed/build && touch -t 203001010000 .side_effects/failed/build.c"
+:blob args@windows 200
+-c "mkdir -p .side_effects/failed && cp build.c .side_effects/failed/build.c && cc .side_effects/failed/build.c -o .side_effects/failed/build.exe && touch -t 203001010000 .side_effects/failed/build.c"
 :int return 0
 :command rebuild_with_false
 :blob executable 2
@@ -11,10 +15,16 @@ sh
 :blob args 48
 -c "cd .side_effects/failed && ./build -c false"
 :int return 1
-:blob stderr_contains 41
+:blob stderr_contains@posix 41
 [BUILD] FATAL   Could not rebuild ./build
-:file 26 .side_effects/failed/build
-:file_missing 30 .side_effects/failed/build.old
+:blob stderr_contains@windows 33
+[BUILD] FATAL   Could not rebuild
+:blob stderr_contains@windows 30
+.side_effects\failed\build.exe
+:file@posix 26 .side_effects/failed/build
+:file@windows 30 .side_effects/failed/build.exe
+:file_missing@posix 30 .side_effects/failed/build.old
+:file_missing@windows 34 .side_effects/failed/build.exe.old
 
 
 :test a_stale_binary_rebuilds_itself_and_passes_on_the_exit_code
@@ -23,6 +33,8 @@ sh
 sh
 :blob args 201
 -c "mkdir -p .side_effects/rebuilt && cp build.c .side_effects/rebuilt/build.c && cc .side_effects/rebuilt/build.c -o .side_effects/rebuilt/build && touch -t 203001010000 .side_effects/rebuilt/build.c"
+:blob args@windows 205
+-c "mkdir -p .side_effects/rebuilt && cp build.c .side_effects/rebuilt/build.c && cc .side_effects/rebuilt/build.c -o .side_effects/rebuilt/build.exe && touch -t 203001010000 .side_effects/rebuilt/build.c"
 :int return 0
 :command run_stale
 :blob executable 2
@@ -30,11 +42,16 @@ sh
 :blob args 65
 -c "cd .side_effects/rebuilt && ./build -c cc test -t false -- x"
 :int return 1
-:blob stdout_contains 79
+:blob stdout_contains@posix 79
 [BUILD] INFO    + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs build.c -o ./build
+:blob stdout_contains@windows 71
+[BUILD] INFO    + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs build.c -o
+:blob stdout_contains@windows 31
+.side_effects\rebuilt\build.exe
 :blob stderr_contains 43
 [BUILD] ERROR   Command failed (1): false x
-:file_missing 31 .side_effects/rebuilt/build.old
+:file_missing@posix 31 .side_effects/rebuilt/build.old
+:file@windows 35 .side_effects/rebuilt/build.exe.old
 
 
 :test a_stale_binary_takes_a_command_added_to_build_c
@@ -43,6 +60,8 @@ sh
 sh
 :blob args 253
 -c "mkdir -p .side_effects/added && sed s/coffee/latte/g build.c > .side_effects/added/build.c && cc .side_effects/added/build.c -o .side_effects/added/build && cp build.c .side_effects/added/build.c && touch -t 203001010000 .side_effects/added/build.c"
+:blob args@windows 257
+-c "mkdir -p .side_effects/added && sed s/coffee/latte/g build.c > .side_effects/added/build.c && cc .side_effects/added/build.c -o .side_effects/added/build.exe && cp build.c .side_effects/added/build.c && touch -t 203001010000 .side_effects/added/build.c"
 :int return 0
 :command run_stale
 :blob executable 2
@@ -50,7 +69,7 @@ sh
 :blob args 54
 -c "cd .side_effects/added && ./build -s -c cc coffee"
 :int return 0
-:blob stdout 269
+:text stdout 269
          {
       {   }
        }_{ __{
@@ -68,4 +87,5 @@ sh
 
 :blob stderr 0
 
-:file_missing 29 .side_effects/added/build.old
+:file_missing@posix 29 .side_effects/added/build.old
+:file@windows 33 .side_effects/added/build.exe.old

@@ -91,3 +91,8 @@ After that it runs `./build` and `./build -d` to check you didn't break shit, an
 
 `--force` says yes to everything. `./build -r release ...` shows what it would do without touching anything.
 Stuff from `.gitignore` and `build_release_skip` (top of `build.c`) is left alone.
+
+## Tests
+
+`./build test` runs `tests/` with [strum](https://github.com/Strongleong/strum) v1.4.0 or newer.
+On Windows run it from Git Bash with a `cc` on `PATH`, and clone with symlinks on: the test folders link to `build.c` (Developer Mode, then `git config --global core.symlinks true` before cloning).

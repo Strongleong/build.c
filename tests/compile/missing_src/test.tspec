@@ -1,9 +1,13 @@
+:version 2
+
 :test missing_source_directory_fails
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -11,7 +15,7 @@ cc
 :blob args 29
 -r -c cc -o .side_effects/out
 :int return 1
-:blob stderr_contains 53
+:text stderr_contains 53
 [BUILD] ERROR   Source directory does not exist: src
 
 :blob stderr_contains 31
@@ -23,6 +27,8 @@ cc
 sh
 :blob args 164
 -c "mkdir -p .side_effects/noname && sed 's/, ""core"")/)/' build.c > .side_effects/noname/build.c && cc .side_effects/noname/build.c -o .side_effects/noname/build"
+:blob args@windows 168
+-c "mkdir -p .side_effects/noname && sed 's/, ""core"")/)/' build.c > .side_effects/noname/build.c && cc .side_effects/noname/build.c -o .side_effects/noname/build.exe"
 :int return 0
 :command build
 :blob executable 2

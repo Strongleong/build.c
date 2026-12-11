@@ -1,9 +1,13 @@
+:version 2
+
 :test mixed_c_and_cpp_in_one_target_fails
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -11,6 +15,6 @@ cc
 :blob args 29
 -r -c cc -o .side_effects/out
 :int return 1
-:blob stderr_contains 82
+:text stderr_contains 82
 [BUILD] ERROR   Mixed C and C++ sources in core; split them into separate targets
 

@@ -1,9 +1,13 @@
+:version 2
+
 :test patch_shows_every_replacement
 :command compile
 :blob executable 2
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command copy
 :blob executable 2
@@ -17,7 +21,7 @@ docs/notes.txt .side_effects/notes.txt
 :blob args 53
 -r -c cc -x c++ -o .side_effects/out release -b patch
 :int return 0
-:blob stdout 865
+:text stdout 865
   [X] CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v41.41.42
 [BUILD] INFO    Would update CHANGELOG.md
@@ -42,6 +46,40 @@ docs/notes.txt .side_effects/notes.txt
 [BUILD] INFO    Would update ./include/demo.h
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d
+
+All checks passed for v41.41.42.
+
+Remaining manual steps:
+  git add .
+  git commit -am 'chore: version bumped to v41.41.42'
+  git tag v41.41.42
+  git push origin master --tags
+
+:text stdout@windows 873
+  [X] CHANGELOG.md '## Upcoming' is well-formed
+[BUILD] INFO    Releasing v41.41.41 -> v41.41.42
+[BUILD] INFO    Would update CHANGELOG.md
+
+.\crlf.txt:1
+- Windows v41.41.41
++ Windows v41.41.42
+[BUILD] INFO    Would update .\crlf.txt
+
+.\docs\notes.txt:1
+- Current: v41.41.41
++ Current: v41.41.42
+
+.\docs\notes.txt:2
+- Mixed: v41.41.41 and v41.41.410
++ Mixed: v41.41.42 and v41.41.410
+[BUILD] INFO    Would update .\docs\notes.txt
+
+.\include\demo.h:4
+- #define DEMO_VERSION "v41.41.41"
++ #define DEMO_VERSION "v41.41.42"
+[BUILD] INFO    Would update .\include\demo.h
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out -d
 
 All checks passed for v41.41.42.
 
@@ -80,6 +118,8 @@ Untouched: v41.41.410 v141.41.41 xv41.41.41 v41.41.41.1
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command copy
 :blob executable 2
@@ -93,7 +133,7 @@ docs/notes.txt .side_effects/notes.txt
 :blob args 57
 -r -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:blob stdout 563
+:text stdout 563
   [X] CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v42.0.0
 [BUILD] INFO    Would update CHANGELOG.md
@@ -102,6 +142,24 @@ docs/notes.txt .side_effects/notes.txt
 [BUILD] INFO    Would update ./include/demo.h
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d
+
+All checks passed for v42.0.0.
+
+Remaining manual steps:
+  git add .
+  git commit -am 'chore: version bumped to v42.0.0'
+  git tag v42.0.0
+  git push origin master --tags
+
+:text stdout@windows 571
+  [X] CHANGELOG.md '## Upcoming' is well-formed
+[BUILD] INFO    Releasing v41.41.41 -> v42.0.0
+[BUILD] INFO    Would update CHANGELOG.md
+[BUILD] INFO    Would update .\crlf.txt
+[BUILD] INFO    Would update .\docs\notes.txt
+[BUILD] INFO    Would update .\include\demo.h
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out -d
 
 All checks passed for v42.0.0.
 
@@ -120,6 +178,8 @@ Remaining manual steps:
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -127,11 +187,17 @@ cc
 :blob args 68
 -r -l verbose -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:blob stdout_contains 71
+:text stdout_contains@posix 71
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -l verbose
 
-:blob stdout_contains 74
+:text stdout_contains@windows 75
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out -l verbose
+
+:text stdout_contains@posix 74
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d -l verbose
+
+:text stdout_contains@windows 78
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out -d -l verbose
 
 
 :test forwards_color_to_child_builds
@@ -140,6 +206,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -147,11 +215,17 @@ cc
 :blob args 71
 -r --color never -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:blob stdout_contains 74
+:text stdout_contains@posix 74
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out --color never
 
-:blob stdout_contains 77
+:text stdout_contains@windows 78
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out --color never
+
+:text stdout_contains@posix 77
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d --color never
+
+:text stdout_contains@windows 81
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out -d --color never
 
 
 :test forwards_sanitizer_to_child_builds
@@ -160,6 +234,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
 :blob executable 19
@@ -167,8 +243,11 @@ cc
 :blob args 74
 -r --sanitizer none -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:blob stdout_contains 80
+:text stdout_contains@posix 80
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d --sanitizer none
+
+:text stdout_contains@windows 84
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out -d --sanitizer none
 
 
 :test needs_bump_or_version
@@ -177,6 +256,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command release
 :blob executable 19
@@ -184,7 +265,7 @@ cc
 :blob args 10
 -r release
 :int return 1
-:blob stderr 70
+:text stderr 70
 [BUILD] ERROR   Specify --bump <major|minor|patch> or --version X.Y.Z
 
 
@@ -194,6 +275,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command release
 :blob executable 19
@@ -201,7 +284,7 @@ cc
 :blob args 22
 -r release -v 41.41.41
 :int return 1
-:blob stderr 76
+:text stderr 76
 [BUILD] ERROR   New version v41.41.41 is not greater than current v41.41.41
 
 
@@ -211,6 +294,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command release
 :blob executable 19
@@ -218,7 +303,7 @@ cc
 :blob args 17
 -r release -v 1.2
 :int return 1
-:blob stderr 56
+:text stderr 56
 [BUILD] ERROR   Invalid --version '1.2', expected X.Y.Z
 
 
@@ -228,6 +313,8 @@ cc
 cc
 :blob args 53
 -std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command release
 :blob executable 19
@@ -235,7 +322,7 @@ cc
 :blob args 18
 -r release -b huge
 :int return 2
-:blob stderr_contains 53
+:text stderr_contains 53
 [BUILD] ERROR   Invalid enum value 'huge' for --bump
 
 
@@ -245,12 +332,14 @@ cc
 sh
 :blob args 299
 -c "mkdir -p .side_effects/real/src && cp -R CHANGELOG.md docs include .side_effects/real/ && cp build.c .side_effects/real/ && echo 'int main(void) { return 0; }' > .side_effects/real/src/main.c && cp .side_effects/real/src/main.c .side_effects/real/app.c && cc build.c -o .side_effects/real/build"
+:blob args@windows 303
+-c "mkdir -p .side_effects/real/src && cp -R CHANGELOG.md docs include .side_effects/real/ && cp build.c .side_effects/real/ && echo 'int main(void) { return 0; }' > .side_effects/real/src/main.c && cp .side_effects/real/src/main.c .side_effects/real/app.c && cc build.c -o .side_effects/real/build.exe"
 :int return 0
 :command release
 :blob executable 2
 sh
-:blob args 73
--c "cd .side_effects/real && ./build -s -c cc -x c++ release -b patch -f"
+:blob args 90
+-c "cd .side_effects/real && ./build -s -c cc -x c++ --sanitizer none release -b patch -f"
 :int return 0
 :file_contains 31 .side_effects/real/CHANGELOG.md 109
 # Changelog
@@ -280,4 +369,5 @@ Untouched: v41.41.410 v141.41.41 xv41.41.41 v41.41.41.1
 #define DEMO_VERSION_PATCH 42
 #define DEMO_VERSION "v41.41.42"
 
-:file 26 .side_effects/real/out/app
+:file@posix 26 .side_effects/real/out/app
+:file@windows 30 .side_effects/real/out/app.exe
