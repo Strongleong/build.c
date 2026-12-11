@@ -1,3 +1,12 @@
+:test build_c_compiles_as_strict_c99
+:command compile
+:blob executable 2
+cc
+:blob args 72
+-std=c99 -pedantic -Werror -Wall -Wextra build.c -o .side_effects/strict
+:int return 0
+
+
 :test dry_run_prints_every_target
 :command compile
 :blob executable 2

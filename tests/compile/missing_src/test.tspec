@@ -16,3 +16,19 @@ cc
 
 :blob stderr_contains 31
 [BUILD] ERROR   Build failed in
+
+:test build_dir_without_an_output_name_fails
+:command prepare
+:blob executable 2
+sh
+:blob args 164
+-c "mkdir -p .side_effects/noname && sed 's/, ""core"")/)/' build.c > .side_effects/noname/build.c && cc .side_effects/noname/build.c -o .side_effects/noname/build"
+:int return 0
+:command build
+:blob executable 2
+sh
+:blob args 52
+-c "cd .side_effects/noname && ./build -c cc -o out"
+:int return 1
+:blob stderr_contains 53
+[BUILD] ERROR   build_dir("src") needs an output name

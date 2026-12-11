@@ -15,6 +15,10 @@
 - `compile_commands.json` and `release` work on Windows without admin rights.
   They used `tmpfile()`, which Windows creates in the root of the drive; the
   text is collected in memory now.
+- `build_dir()`, `build_file()` and `build_children()` without options are
+  ISO C99, so `build.c` compiles with `-std=c99 -pedantic` without warnings.
+  `build_dir()` without an output name is an error when it runs (was: when
+  it compiles).
 
 ## v2.1.1
 

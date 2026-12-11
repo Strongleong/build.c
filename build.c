@@ -1613,14 +1613,10 @@ typedef struct BuildChildrenParams {
   const char *const *flags;
 } BuildChildrenParams;
 
-#define build_dir(options_, source_dir_, output_name_, ...) \
-  build_dir_impl((options_), (BuildDirParams){.source_dir = (source_dir_), .output_name = (output_name_), __VA_ARGS__})
-
-#define build_file(options_, source_file_, ...) \
-  build_file_impl((options_), (BuildFileParams){.source_file = (source_file_), __VA_ARGS__})
-
-#define build_children(options_, source_dir_, ...) \
-  build_children_impl((options_), (BuildChildrenParams){.source_dir = (source_dir_), __VA_ARGS__})
+// NOTE: The first field takes all the arguments: in ISO C99 "..." needs at least one, so a call without options could not use it.
+#define build_dir(options_, ...)      build_dir_impl((options_), (BuildDirParams){.source_dir = __VA_ARGS__})
+#define build_file(options_, ...)     build_file_impl((options_), (BuildFileParams){.source_file = __VA_ARGS__})
+#define build_children(options_, ...) build_children_impl((options_), (BuildChildrenParams){.source_dir = __VA_ARGS__})
 
 typedef struct BuildSources {
   char        paths[BUILD_MAX_SOURCES][BUILD_PATH_MAX];
@@ -2623,7 +2619,12 @@ static bool make_source_flags_file(char *out, size_t cap, const char *source_fil
 }
 
 bool build_dir_impl(const BuildOptions *options, const BuildDirParams params) {
-  LOG_TRACE("build_dir_impl(%p, {\"%s\", \"%s\", %p})", (void *)options, params.source_dir, params.output_name, (void *)params.flags);
+  LOG_TRACE("build_dir_impl(%p, {\"%s\", \"%s\", %p})", (void *)options, params.source_dir, LOG_STR(params.output_name), (void *)params.flags);
+
+  if (params.output_name == NULL) {
+    LOG_ERROR("build_dir(\"%s\") needs an output name", params.source_dir);
+    return false;
+  }
 
   if (!is_fs(params.source_dir, FS_DIR)) {
     LOG_ERROR("Source directory does not exist: %s", params.source_dir);
