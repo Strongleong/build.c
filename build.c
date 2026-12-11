@@ -46,6 +46,8 @@
  *   changelog_version(path, version)            First '## vX.Y.Z' heading as uint16_t[3]
  *   version_parse(), version_format()           "vX.Y.Z" <-> uint16_t[3]
  *   command_add_self(&command, &options)        "./build" with the current options, for run_command()
+ *   text_printf(&text, format, ...)             Print into a growing Text; text.data is NUL-terminated
+ *   save_file(path, data, size)                 Write a whole file
  *
  * Project defaults are near the top of this file. Grep for CHANGEME to find
  * places for project-specific targets, commands and build steps.
@@ -131,12 +133,10 @@ static const char *const build_msvc_debug_flags[]   = {"/Od", "/Zi", NULL};
 static const char *const build_msvc_include_flags[] = {"/I.", "/I./libs", NULL};
 
 // CHANGEME: Names `release` never touches at any depth, on top of .gitignore. "tests" and "test.tspec" keep it out of the test fixtures.
+static const char *const build_release_skip[] = {".git", BUILD_CHANGELOG, "tests", "test.tspec", "libs", "thirdparty", "build.c", NULL};
 
 // start of logging
 // Logcie is too much for this
-
-// CHANGEME: Files and folders that are in this array are skipped during vX.Y.Z updating
-static const char *const build_release_skip[] = {".git", BUILD_CHANGELOG, "tests", "test.tspec", "libs", "thirdparty", "build.c", NULL};
 
 // NOTE: ERROR: an operation failed and the caller decides what happens next. FATAL: the program gives up right there.
 typedef enum BuildLogLevel {
@@ -149,23 +149,20 @@ typedef enum BuildLogLevel {
   BUILD_LOG_FATAL
 } BuildLogLevel;
 
-// CHANGEME: Colors of logging levels
-
-// NOTE: The lower the level, the darker its color.
-static const char *const build_log_colors[] = {
-  "\x1b[38;5;239m",     // TRACE: dark grey
-  "\x1b[38;5;243m",     // DEBUG: grey
-  "\x1b[38;5;37m",      // VERBOSE: dark cyan
-  "\x1b[36m",           // INFO: cyan
-  "\x1b[33m",           // WARN: yellow
-  "\x1b[31m",           // ERROR: red
-  "\x1b[1;97;48;5;88m"  // FATAL: bold white on dark red
+// CHANGEME: Colors of logging levels. The lower the level, the darker its color.
+static const struct {
+  const char *name;
+  const char *label;
+  const char *color;
+} build_log_levels[] = {
+  [BUILD_LOG_TRACE]   = {"trace", "TRACE", "\x1b[38;5;239m"},      // dark grey
+  [BUILD_LOG_DEBUG]   = {"debug", "DEBUG", "\x1b[38;5;243m"},      // grey
+  [BUILD_LOG_VERBOSE] = {"verbose", "VERBOSE", "\x1b[38;5;37m"},   // dark cyan
+  [BUILD_LOG_INFO]    = {"info", "INFO", "\x1b[36m"},              // cyan
+  [BUILD_LOG_WARN]    = {"warn", "WARN", "\x1b[33m"},              // yellow
+  [BUILD_LOG_ERROR]   = {"error", "ERROR", "\x1b[31m"},            // red
+  [BUILD_LOG_FATAL]   = {"fatal", "FATAL", "\x1b[1;97;48;5;88m"},  // bold white on dark red
 };
-
-static const char *const build_log_labels[] = {"TRACE", "DEBUG", "VERBOSE", "INFO", "WARN", "ERROR", "FATAL"};
-
-// NOTE: Names for --log-level, in BuildLogLevel order.
-static const char *const build_log_level_names[] = {"trace", "debug", "verbose", "info", "warn", "error", "fatal"};
 
 typedef enum BuildColor {
   BUILD_COLOR_AUTO,
@@ -173,14 +170,26 @@ typedef enum BuildColor {
   BUILD_COLOR_NEVER
 } BuildColor;
 
-// NOTE: Names for --color, in BuildColor order.
-static const char *const build_color_names[] = {"auto", "always", "never"};
+static const char *const build_color_names[] = {[BUILD_COLOR_AUTO] = "auto", [BUILD_COLOR_ALWAYS] = "always", [BUILD_COLOR_NEVER] = "never"};
 
 static BuildLogLevel build_log_min_level = BUILD_LOG_INFO;
 static BuildColor    build_log_color     = BUILD_COLOR_AUTO;
 
-static bool        is_terminal(FILE *stream);
-static const char *get_env(const char *name);
+// NOTE: Returns NULL when the variable is not set or is empty.
+// NOTE: No TRACE here: build_log() calls this, so it would recurse.
+static const char *get_env(const char *name) {
+  const char *value = getenv(name);
+  return value != NULL && value[0] != '\0' ? value : NULL;
+}
+
+// NOTE: No TRACE here: build_log() calls this, so it would recurse.
+static bool is_terminal(FILE *stream) {
+#ifdef _WIN32
+  return _isatty(_fileno(stream)) != 0;
+#else
+  return isatty(fileno(stream)) != 0;
+#endif
+}
 
 static void build_log(BuildLogLevel level, const char *format, ...) {
   if (level < build_log_min_level) {
@@ -191,13 +200,13 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
   static const char padding[] = "        ";
 
   FILE       *stream = level >= BUILD_LOG_WARN ? stderr : stdout;
-  const char *label  = build_log_labels[level];
+  const char *label  = build_log_levels[level].label;
 
   bool color = build_log_color == BUILD_COLOR_ALWAYS ||
                (build_log_color == BUILD_COLOR_AUTO && get_env("NO_COLOR") == NULL && is_terminal(stream));
 
   if (color) {
-    fprintf(stream, "\x1b[90m[BUILD]\x1b[0m %s%s\x1b[0m%s", build_log_colors[level], label, padding + strlen(label));
+    fprintf(stream, "\x1b[90m[BUILD]\x1b[0m %s%s\x1b[0m%s", build_log_levels[level].color, label, padding + strlen(label));
   } else {
     fprintf(stream, "[BUILD] %s%s", label, padding + strlen(label));
   }
@@ -224,10 +233,9 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
 
 // end of logging
 
-// start of optly.h v3.2.1 (https://github.com/strongleong/optly)
+// start of optly.h v3.2.1 (https://github.com/strongleong/optly), only the parts build.c uses
 #define OPTLY_MAX_POSITIONALS    64
 #define OPTLY_FLAG_BUFFER_LENGTH 256
-#define OPTLY_MAX_ERRORS         32
 #define OPTLY_HELP_SHORT_FLAG    'h'
 #define OPTLY_LOG(level, ...)    (optly_quiet ? (void)0 : build_log(BUILD_LOG_##level, __VA_ARGS__))
 
@@ -236,40 +244,14 @@ static bool optly_quiet = false;
 
 typedef enum OptlyFlagType {
   OPTLY_TYPE_BOOL,
-  OPTLY_TYPE_CHAR,
   OPTLY_TYPE_STRING,
-  OPTLY_TYPE_INT8,
-  OPTLY_TYPE_INT16,
-  OPTLY_TYPE_INT32,
-  OPTLY_TYPE_INT64,
-  OPTLY_TYPE_UINT8,
-  OPTLY_TYPE_UINT16,
-  OPTLY_TYPE_UINT32,
-  OPTLY_TYPE_UINT64,
-  OPTLY_TYPE_FLOAT,
-  OPTLY_TYPE_DOUBLE,
   OPTLY_TYPE_ENUM,
 } OptlyFlagType;
 
 typedef union OptlyFlagValue {
-  bool as_bool;
-
-  char   as_char;
+  bool   as_bool;
   char  *as_string;
   char **as_enum;
-
-  int8_t  as_int8;
-  int16_t as_int16;
-  int32_t as_int32;
-  int64_t as_int64;
-
-  uint8_t  as_uint8;
-  uint16_t as_uint16;
-  uint32_t as_uint32;
-  uint64_t as_uint64;
-
-  float  as_float;
-  double as_double;
 } OptlyFlagValue;
 
 typedef struct {
@@ -277,7 +259,6 @@ typedef struct {
   char  shortname;
   char *description;
 
-  bool required;
   bool present;
 
   OptlyFlagValue value;
@@ -312,32 +293,8 @@ struct OptlyCommand {
   char *usage_post;
 };
 
-typedef enum OptlyErrorKind {
-  OPTLY_OK = 0,
-  OPTLY_ERR_UNKNOWN_FLAG,
-  OPTLY_ERR_UNKNOWN_COMMAND,
-  OPTLY_ERR_MISSING_VALUE,
-  OPTLY_ERR_INVALID_VALUE,
-  OPTLY_ERR_MISSING_REQUIRED,
-  OPTLY_ERR_POSITIONAL_TOO_FEW,
-  OPTLY_ERR_POSITIONAL_TOO_MANY,
-  OPTLY_ERR_DUPLICATE_VARIADIC,
-  OPTLY_ERR_BATCH_NON_BOOL,
-  Count_OptlyError
-} OptlyErrorKind;
-
-typedef struct OptlyError {
-  OptlyErrorKind kind;
-  const char    *arg;
-} OptlyError;
-
-typedef struct OptlyErrors {
-  OptlyError items[OPTLY_MAX_ERRORS];
-  size_t     count;
-} OptlyErrors;
-
-#define OPTLY_NULL_FLAG       {.fullname = NULL, .shortname = 0, .value = {.as_int64 = 0}, .type = 0}
-#define OPTLY_NULL_COMMAND    {.name = NULL, .flags = NULL}
+#define OPTLY_NULL_FLAG       {.fullname = NULL}
+#define OPTLY_NULL_COMMAND    {.name = NULL}
 #define OPTLY_NULL_POSITIONAL {.name = NULL}
 
 // NOTE: Forcing designated initializer for automatically zero-initializing missing fields
@@ -371,18 +328,7 @@ typedef struct OptlyErrors {
   }
 
 #define optly_flag_bool(name, ...)   optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_BOOL)
-#define optly_flag_char(name, ...)   optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_CHAR)
 #define optly_flag_string(name, ...) optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_STRING)
-#define optly_flag_int8(name, ...)   optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_INT8)
-#define optly_flag_int16(name, ...)  optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_INT16)
-#define optly_flag_int32(name, ...)  optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_INT32)
-#define optly_flag_int64(name, ...)  optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_INT64)
-#define optly_flag_uint8(name, ...)  optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_UINT8)
-#define optly_flag_uint16(name, ...) optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_UINT16)
-#define optly_flag_uint32(name, ...) optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_UINT32)
-#define optly_flag_uint64(name, ...) optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_UINT64)
-#define optly_flag_float(name, ...)  optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_FLOAT)
-#define optly_flag_double(name, ...) optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_DOUBLE)
 #define optly_flag_enum(name, ...)   optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_ENUM)
 
 #define optly_enum_values(default, ...) \
@@ -408,25 +354,7 @@ static OptlyFlag optly_builtin_flags[] = {
   OPTLY_NULL_FLAG,
 };
 
-static bool optly_has_builtin_flags(void) {
-  return !optly_is_flag_null(optly_builtin_flags);
-}
-
 #define SHIFT_ARG(argv, argc) (++(argv), --(argc))
-
-static void optly_push_error(OptlyErrors *errs, OptlyErrorKind err, const char *arg) {
-  if (!errs) {
-    return;
-  }
-
-  if (errs->count < OPTLY_MAX_ERRORS) {
-    errs->items[errs->count++] = (OptlyError){err, arg};
-  }
-}
-
-static bool optly_has_flags(OptlyCommand *cmd) {
-  return cmd && (optly_has_builtin_flags() || (cmd->flags && !optly_is_flag_null(cmd->flags)));
-}
 
 static bool optly_has_commands(OptlyCommand *cmd) {
   return cmd && cmd->commands && !optly_is_command_null(cmd->commands);
@@ -463,8 +391,8 @@ static void optly_usage_signature(OptlyCommand *cmd) {
   fprintf(stderr, "Usage: ");
   optly_usage_path(cmd);
 
-  if (optly_has_flags(cmd))
-    fprintf(stderr, " [FLAGS]");
+  // NOTE: Every command has --help.
+  fprintf(stderr, " [FLAGS]");
 
   if (optly_has_positionals(cmd))
     optly_usage_positionals_signature(cmd->positionals);
@@ -474,27 +402,6 @@ static void optly_usage_signature(OptlyCommand *cmd) {
     fprintf(stderr, " [COMMAND]");
 
   fprintf(stderr, "\n");
-}
-
-static const char *optly_flag_type_name(OptlyFlagType type) {
-  switch (type) {
-    case OPTLY_TYPE_BOOL:   return "";
-    case OPTLY_TYPE_CHAR:   return "<char>";
-    case OPTLY_TYPE_STRING: return "<str>";
-    case OPTLY_TYPE_INT8:   return "<i8>";
-    case OPTLY_TYPE_INT16:  return "<i16>";
-    case OPTLY_TYPE_INT32:  return "<i32>";
-    case OPTLY_TYPE_INT64:  return "<i64>";
-    case OPTLY_TYPE_UINT8:  return "<u8>";
-    case OPTLY_TYPE_UINT16: return "<u16>";
-    case OPTLY_TYPE_UINT32: return "<u32>";
-    case OPTLY_TYPE_UINT64: return "<u64>";
-    case OPTLY_TYPE_FLOAT:  return "<float>";
-    case OPTLY_TYPE_DOUBLE: return "<double>";
-    case OPTLY_TYPE_ENUM:   return "<enum>";
-  }
-
-  return "";
 }
 
 static size_t optly_flag_signature(const OptlyFlag *flag, char *buf, size_t cap) {
@@ -510,8 +417,8 @@ static size_t optly_flag_signature(const OptlyFlag *flag, char *buf, size_t cap)
     if (offset < sizeof(type)) {
       snprintf(type + offset, sizeof(type) - offset, "]");
     }
-  } else {
-    snprintf(type, sizeof(type), "%s", optly_flag_type_name(flag->type));
+  } else if (flag->type == OPTLY_TYPE_STRING) {
+    snprintf(type, sizeof(type), "<str>");
   }
 
   const char *space = type[0] ? " " : "";
@@ -554,30 +461,6 @@ static size_t optly_flag_print_width(OptlyFlag *flags) {
   return max;
 }
 
-static void optly_print_default_value(OptlyFlag *flag) {
-  if (flag->type == OPTLY_TYPE_BOOL) return;
-
-  fprintf(stderr, " (default: ");
-
-  switch (flag->type) {
-    case OPTLY_TYPE_CHAR:   fprintf(stderr, "%c", flag->value.as_char); break;
-    case OPTLY_TYPE_STRING: fprintf(stderr, "%s", flag->value.as_string); break;
-    case OPTLY_TYPE_INT8:   fprintf(stderr, "%d", flag->value.as_int8); break;
-    case OPTLY_TYPE_INT16:  fprintf(stderr, "%d", flag->value.as_int16); break;
-    case OPTLY_TYPE_INT32:  fprintf(stderr, "%d", flag->value.as_int32); break;
-    case OPTLY_TYPE_INT64:  fprintf(stderr, "%lld", (long long)flag->value.as_int64); break;
-    case OPTLY_TYPE_UINT8:  fprintf(stderr, "%u", flag->value.as_uint8); break;
-    case OPTLY_TYPE_UINT16: fprintf(stderr, "%u", flag->value.as_uint16); break;
-    case OPTLY_TYPE_UINT32: fprintf(stderr, "%u", flag->value.as_uint32); break;
-    case OPTLY_TYPE_UINT64: fprintf(stderr, "%llu", (unsigned long long)flag->value.as_uint64); break;
-    case OPTLY_TYPE_FLOAT:  fprintf(stderr, "%f", flag->value.as_float); break;
-    case OPTLY_TYPE_DOUBLE: fprintf(stderr, "%f", flag->value.as_double); break;
-    default:                break;
-  }
-
-  fprintf(stderr, ")");
-}
-
 static size_t optly_command_print_width(OptlyCommand *commands) {
   size_t max = 0;
 
@@ -609,24 +492,16 @@ static void optly_usage_flag(OptlyFlag *flag, size_t pad) {
   optly_flag_signature(flag, buf, sizeof(buf));
   fprintf(stderr, "  %-*s  %s", (int)pad, buf, flag->description ? flag->description : "");
 
-  if (flag->required) {
-    fprintf(stderr, " (required)");
-  } else if (flag->type == OPTLY_TYPE_ENUM && flag->value.as_enum) {
-    if (flag->value.as_enum[0]) {
-      fprintf(stderr, " (default: %s)", flag->value.as_enum[0]);
-    }
-  } else if (flag->value.as_string != NULL) {
-    optly_print_default_value(flag);
+  if (flag->type == OPTLY_TYPE_ENUM && flag->value.as_enum && flag->value.as_enum[0]) {
+    fprintf(stderr, " (default: %s)", flag->value.as_enum[0]);
+  } else if (flag->type == OPTLY_TYPE_STRING && flag->value.as_string) {
+    fprintf(stderr, " (default: %s)", flag->value.as_string);
   }
 
   fprintf(stderr, "\n");
 }
 
 static void optly_usage_flags(OptlyFlag *flags) {
-  if (!optly_has_builtin_flags() && (!flags || optly_is_flag_null(flags))) {
-    return;
-  }
-
   fprintf(stderr, "\nFLAGS\n");
 
   size_t pad = optly_flag_print_width(flags);
@@ -635,11 +510,7 @@ static void optly_usage_flags(OptlyFlag *flags) {
     optly_usage_flag(flag, pad);
   }
 
-  if (!optly_has_builtin_flags()) {
-    return;
-  }
-
-  if (flags && !optly_is_flag_null(flags)) {
+  if (!optly_is_flag_null(flags)) {
     fprintf(stderr, "\n");
   }
 
@@ -743,67 +614,39 @@ static OptlyFlag *optly_log_unknown_flag(const char *arg, OptlyCommand *command)
   return NULL;
 }
 
-static void optly_flag_set_value(OptlyFlag *flag, char *value, OptlyErrors *errs) {
+static void optly_flag_set_value(OptlyFlag *flag, char *value, size_t *errors) {
   assert(flag);
 
   if (flag->type != OPTLY_TYPE_BOOL && !value) {
     OPTLY_LOG(ERROR, "Flag --%s requires value", flag->fullname);
-    optly_push_error(errs, OPTLY_ERR_MISSING_VALUE, flag->fullname);
+    (*errors)++;
     return;
   }
 
-  if (flag->type != OPTLY_TYPE_ENUM) {
-    flag->value.as_int64 = 0;
-  }
+  if (flag->type == OPTLY_TYPE_ENUM) {
+    char **v = flag->value.as_enum + 1;
 
-  char *end = "";
-
-  switch (flag->type) {
-    case OPTLY_TYPE_CHAR:   flag->value.as_char = *value; break;
-    case OPTLY_TYPE_STRING: flag->value.as_string = value; break;
-    case OPTLY_TYPE_INT8:   flag->value.as_int8 = (int8_t)strtoll(value, &end, 10); break;
-    case OPTLY_TYPE_INT16:  flag->value.as_int16 = (int16_t)strtoll(value, &end, 10); break;
-    case OPTLY_TYPE_INT32:  flag->value.as_int32 = (int32_t)strtoll(value, &end, 10); break;
-    case OPTLY_TYPE_INT64:  flag->value.as_int64 = (int64_t)strtoll(value, &end, 10); break;
-    case OPTLY_TYPE_UINT8:  flag->value.as_uint8 = (uint8_t)strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_UINT16: flag->value.as_uint16 = (uint16_t)strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_UINT32: flag->value.as_uint32 = (uint32_t)strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_UINT64: flag->value.as_uint64 = (uint64_t)strtoull(value, &end, 10); break;
-    case OPTLY_TYPE_FLOAT:  flag->value.as_float = (float)strtof(value, &end); break;
-    case OPTLY_TYPE_DOUBLE: flag->value.as_double = (double)strtod(value, &end); break;
-    case OPTLY_TYPE_BOOL:   flag->value.as_bool = true; break;
-    case OPTLY_TYPE_ENUM:   {
-      char **vals  = flag->value.as_enum;
-      bool   valid = false;
-
-      for (char **v = vals + 1; *v; v++) {
-        if (strcmp(*v, value) == 0) {
-          valid = true;
-          break;
-        }
-      }
-
-      if (!valid) {
-        OPTLY_LOG(ERROR, "Invalid enum value '%s' for --%s", value, flag->fullname);
-        optly_push_error(errs, OPTLY_ERR_INVALID_VALUE, value);
-        return;
-      }
-
-      flag->value.as_enum[0] = value;
-      break;
+    while (*v && strcmp(*v, value) != 0) {
+      v++;
     }
-  }
 
-  if (*end != '\0') {
-    OPTLY_LOG(ERROR, "Argument '%s' is not a number (%s)", flag->fullname, value);
-    optly_push_error(errs, OPTLY_ERR_INVALID_VALUE, value);
-    return;
+    if (!*v) {
+      OPTLY_LOG(ERROR, "Invalid enum value '%s' for --%s", value, flag->fullname);
+      (*errors)++;
+      return;
+    }
+
+    flag->value.as_enum[0] = value;
+  } else if (flag->type == OPTLY_TYPE_STRING) {
+    flag->value.as_string = value;
+  } else {
+    flag->value.as_bool = true;
   }
 
   flag->present = true;
 }
 
-static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, OptlyErrors *errs) {
+static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, size_t *errors) {
   char **argv = *argv_ptr;
   int    argc = *argc_ptr;
   char  *arg  = *argv;
@@ -820,7 +663,7 @@ static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyComman
 
     if (!flag) {
       OPTLY_LOG(ERROR, "Unknown short flag: %s", sarg);
-      optly_push_error(errs, OPTLY_ERR_UNKNOWN_FLAG, sarg);
+      (*errors)++;
 
       continue;
     }
@@ -828,18 +671,18 @@ static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyComman
     if (flag->type != OPTLY_TYPE_BOOL) {
       if (c[1] != '\0') {
         OPTLY_LOG(ERROR, "Cannot batch non-boolean flag %s in %s", sarg, arg);
-        optly_push_error(errs, OPTLY_ERR_BATCH_NON_BOOL, &flag->shortname);
+        (*errors)++;
         continue;
       }
 
       if (argc <= 1) {
         OPTLY_LOG(ERROR, "No value for flag %s", sarg);
-        optly_push_error(errs, OPTLY_ERR_MISSING_VALUE, flag->fullname);
+        (*errors)++;
         break;
       }
 
       SHIFT_ARG(argv, argc);
-      optly_flag_set_value(flag, *argv, errs);
+      optly_flag_set_value(flag, *argv, errors);
       break;
     }
 
@@ -850,7 +693,7 @@ static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyComman
   *argv_ptr = argv;
   *argc_ptr = argc;
 }
-static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, OptlyErrors *errs) {
+static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, size_t *errors) {
   char **argv = *argv_ptr;
   int    argc = *argc_ptr;
 
@@ -880,7 +723,7 @@ static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand
     // so the copy may not contain one even though the argument did.
     if (!eq2) {
       OPTLY_LOG(ERROR, "Unknown flag: %s", *argv);
-      optly_push_error(errs, OPTLY_ERR_UNKNOWN_FLAG, *argv);
+      (*errors)++;
       return;
     }
 
@@ -896,7 +739,7 @@ static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand
     OptlyFlag *parent_flag = optly_log_unknown_flag(arg, command);
 
     // NOTE: We can't save arg for later because it can point to local tmp (if arg was in form --flag=value)
-    optly_push_error(errs, OPTLY_ERR_UNKNOWN_FLAG, *argv);
+    (*errors)++;
 
     // NOTE: A parent's flag still takes its value, so the value is not mistaken for a command.
     if (parent_flag && !value && parent_flag->type != OPTLY_TYPE_BOOL && argv[1] && argv[1][0] != '-') {
@@ -915,7 +758,7 @@ static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand
     SHIFT_ARG(argv, argc);
   }
 
-  optly_flag_set_value(flag, value, errs);
+  optly_flag_set_value(flag, value, errors);
 
   *argv_ptr = argv;
   *argc_ptr = argc;
@@ -924,7 +767,7 @@ static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand
 /**
  * Parse flags from argv.
  */
-static void optly_parse_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, OptlyErrors *errs) {
+static void optly_parse_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, size_t *errors) {
   char **argv = *argv_ptr;
   int    argc = *argc_ptr;
 
@@ -937,9 +780,9 @@ static void optly_parse_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *com
   bool is_batch_short = (arg[0] == '-' && arg[1] != '-' && strlen(arg) > 2) && arg[2] != '=';
 
   if (is_batch_short) {
-    optly_parse_batch_flags(argv_ptr, argc_ptr, command, errs);
+    optly_parse_batch_flags(argv_ptr, argc_ptr, command, errors);
   } else {
-    optly_parse_long_flags(argv_ptr, argc_ptr, command, errs);
+    optly_parse_long_flags(argv_ptr, argc_ptr, command, errors);
   }
 }
 static OptlyCommand *optly_parse_command(const char *arg, OptlyCommand *commands) {
@@ -987,40 +830,20 @@ static void optly_push_positional(OptlyCommand *cmd, char *value) {
   }
 }
 
-static void optly_validate_flags(OptlyCommand *cmd, OptlyErrors *errs) {
-  for (OptlyFlag *flag = cmd->flags; !optly_is_flag_null(flag); flag++) {
-    if (flag->required && !flag->present) {
-      OPTLY_LOG(ERROR, "Required flag '--%s' is not present", flag->fullname);
-      optly_push_error(errs, OPTLY_ERR_MISSING_REQUIRED, flag->fullname);
-    }
-  }
-}
-
-static void optly_validate_positionals(OptlyCommand *cmd, OptlyErrors *errs) {
+static void optly_validate_positionals(OptlyCommand *cmd, size_t *errors) {
   if (!cmd->positionals) {
     return;
   }
 
-  bool infinite_found = false;
-
   for (OptlyPositional *pos = cmd->positionals; pos->name; pos++) {
-    if (pos->max == 0) {
-      if (infinite_found) {
-        OPTLY_LOG(FATAL, "Positional '%s' allows infinite values, but another variadic positional already exists", pos->name);
-        optly_push_error(errs, OPTLY_ERR_DUPLICATE_VARIADIC, pos->name);
-      }
-
-      infinite_found = true;
-    }
-
     if (pos->count < pos->min) {
       OPTLY_LOG(ERROR, "Not enough values for positional '%s'", pos->name);
-      optly_push_error(errs, OPTLY_ERR_POSITIONAL_TOO_FEW, pos->name);
+      (*errors)++;
     }
 
     if (pos->max != 0 && pos->count > pos->max) {
       OPTLY_LOG(ERROR, "Too many values for positional '%s'", pos->name);
-      optly_push_error(errs, OPTLY_ERR_POSITIONAL_TOO_MANY, pos->name);
+      (*errors)++;
     }
   }
 }
@@ -1073,17 +896,13 @@ static OptlyPositional *optly_get_positional(OptlyCommand *command, const char *
 
   return NULL;
 }
-static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_cmd) {
+static size_t optly_parse_args(int argc, char *argv[], OptlyCommand *main_cmd) {
   assert(argc > 0);
-  OptlyErrors errs = {0};
+  size_t errors = 0;
 
   for (OptlyFlag *flag = optly_builtin_flags; !optly_is_flag_null(flag); flag++) {
     flag->present       = false;
     flag->value.as_bool = false;
-  }
-
-  if (main_cmd->name == NULL) {
-    main_cmd->name = argv[0];
   }
 
   OptlyCommand *current_cmd     = main_cmd;
@@ -1111,13 +930,7 @@ static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_c
     }
 
     if (arg[0] == '-') {
-      if (current_cmd->flags || optly_has_builtin_flags()) {
-        optly_parse_flags(&argv, &argc, current_cmd, &errs);
-      } else {
-        // '--flag' argument is positional if no flags defined
-        optly_push_positional(current_cmd, arg);
-      }
-
+      optly_parse_flags(&argv, &argc, current_cmd, &errors);
       SHIFT_ARG(argv, argc);
       continue;
     }
@@ -1133,7 +946,7 @@ static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_c
         optly_push_positional(current_cmd, arg);
       } else {
         OPTLY_LOG(ERROR, "Unknown command %s", arg);
-        optly_push_error(&errs, OPTLY_ERR_UNKNOWN_COMMAND, arg);
+        errors++;
       }
     }
 
@@ -1144,14 +957,13 @@ static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_c
 
   if (!help->present) {
     for (OptlyCommand *cmd = main_cmd; cmd; cmd = cmd->next_command) {
-      optly_validate_flags(cmd, &errs);
-      optly_validate_positionals(cmd, &errs);
+      optly_validate_positionals(cmd, &errors);
     }
   }
 
   current_cmd->next_command = NULL;
 
-  return errs;
+  return errors;
 }
 
 // end of optly.h
@@ -1183,22 +995,6 @@ typedef struct DirEntry {
   bool dir;
   bool file;
 } DirEntry;
-
-// NOTE: Returns NULL when the variable is not set or is empty.
-// NOTE: No TRACE here: build_log() calls this, so it would recurse.
-static const char *get_env(const char *name) {
-  const char *value = getenv(name);
-  return value != NULL && value[0] != '\0' ? value : NULL;
-}
-
-// NOTE: No TRACE here: build_log() calls this, so it would recurse.
-static bool is_terminal(FILE *stream) {
-#ifdef _WIN32
-  return _isatty(_fileno(stream)) != 0;
-#else
-  return isatty(fileno(stream)) != 0;
-#endif
-}
 
 static bool is_fs(const char *path, FsType type) {
   LOG_TRACE("is_fs(\"%s\", %d)", path, type);
@@ -1481,6 +1277,19 @@ static const char *debug_sanitizer(const char *sanitizer) {
 #endif
 }
 
+static const char *path_basename(const char *path) {
+  LOG_TRACE("path_basename(\"%s\")", path);
+
+  const char *slash     = strrchr(path, '/');
+  const char *backslash = strrchr(path, '\\');
+
+  if (backslash != NULL && (slash == NULL || backslash > slash)) {
+    slash = backslash;
+  }
+
+  return slash == NULL ? path : slash + 1;
+}
+
 static bool path_join(char *out, size_t cap, const char *left, const char *right) {
   LOG_TRACE("path_join(%p, %zu, \"%s\", \"%s\")", (void *)out, cap, left, right);
 
@@ -1718,13 +1527,7 @@ static bool command_add_many(BuildCommand *command, const char *const *args) {
 static bool compiler_uses_msvc_options(const char *compiler) {
   LOG_TRACE("compiler_uses_msvc_options(\"%s\")", compiler);
 
-  const char *name = compiler;
-
-  for (const char *p = compiler; *p; p++) {
-    if (*p == '/' || *p == '\\') {
-      name = p + 1;
-    }
-  }
+  const char *name = path_basename(compiler);
 
   return strcmp(name, "cl") == 0 ||
          strcmp(name, "cl.exe") == 0 ||
@@ -2398,12 +2201,8 @@ static bool version_parse(const char *text, uint16_t version[3]) {
 
     parsed[i] = (uint16_t)value;
 
-    if (i < 2 && *p != '.') {
+    if (i < 2 && *p++ != '.') {
       return false;
-    }
-
-    if (i < 2) {
-      p++;
     }
   }
 
@@ -2451,18 +2250,18 @@ static bool changelog_version(const char *path, uint16_t version[3]) {
   return found;
 }
 
-// NOTE: Adds "./build" with the compiler, outdir, debug, log level, color and sanitizer options; --dry-run is up to run_command().
 // NOTE: -l and --color when they are not the defaults. build.c and strum take the same ones.
 static bool command_add_log_flags(BuildCommand *command) {
   LOG_TRACE("command_add_log_flags(%p)", (void *)command);
 
-  if (build_log_min_level != BUILD_LOG_INFO && (!command_add(command, "-l") || !command_add(command, build_log_level_names[build_log_min_level]))) {
+  if (build_log_min_level != BUILD_LOG_INFO && (!command_add(command, "-l") || !command_add(command, build_log_levels[build_log_min_level].name))) {
     return false;
   }
 
   return build_log_color == BUILD_COLOR_AUTO || (command_add(command, "--color") && command_add(command, build_color_names[build_log_color]));
 }
 
+// NOTE: Adds "./build" with the compiler, outdir, debug, log level, color and sanitizer options; --dry-run is up to run_command().
 static bool command_add_self(BuildCommand *command, const BuildOptions *options) {
   LOG_TRACE("command_add_self(%p, %p)", (void *)command, (void *)options);
 
@@ -2536,18 +2335,6 @@ bool build_sources_add_dir(BuildSources *sources, const char *source_dir) {
 
   return walk_dir(source_dir, build_sources_visit, sources);
 }
-static bool build_sources_language(const BuildSources *sources, const char *directory, BuildLanguage *language) {
-  LOG_TRACE("build_sources_language(%p, \"%s\", %p)", (void *)sources, directory, (void *)language);
-
-  if (sources->has_c && sources->has_cpp) {
-    LOG_ERROR("Mixed C and C++ sources in %s; split them into separate targets", directory);
-    return false;
-  }
-
-  *language = sources->has_cpp ? BUILD_CPP : BUILD_C;
-  return true;
-}
-
 bool build_target(const BuildOptions *options, const char *output_name, const BuildSources *sources, const char *const flags[], const char *flags_file) {
   LOG_TRACE("build_target(%p, \"%s\", %p, %p, \"%s\")", (void *)options, output_name, (void *)sources, (void *)flags, LOG_STR(flags_file));
 
@@ -2556,13 +2343,12 @@ bool build_target(const BuildOptions *options, const char *output_name, const Bu
     return false;
   }
 
-  BuildLanguage language;
-
-  if (!build_sources_language(sources, output_name, &language)) {
+  if (sources->has_c && sources->has_cpp) {
+    LOG_ERROR("Mixed C and C++ sources in %s; split them into separate targets", output_name);
     return false;
   }
 
-  return compile_sources(options, output_name, language, sources->items, flags, flags_file);
+  return compile_sources(options, output_name, sources->has_cpp ? BUILD_CPP : BUILD_C, sources->items, flags, flags_file);
 }
 
 static bool strip_extension(char *out, size_t cap, const char *name) {
@@ -2583,19 +2369,6 @@ static bool strip_extension(char *out, size_t cap, const char *name) {
   memcpy(out, name, len);
   out[len] = '\0';
   return true;
-}
-
-static const char *path_basename(const char *path) {
-  LOG_TRACE("path_basename(\"%s\")", path);
-
-  const char *slash     = strrchr(path, '/');
-  const char *backslash = strrchr(path, '\\');
-
-  if (backslash != NULL && (slash == NULL || backslash > slash)) {
-    slash = backslash;
-  }
-
-  return slash == NULL ? path : slash + 1;
 }
 
 static bool make_output_name(char *out, size_t cap, const char *name, const char *suffix) {
@@ -2645,14 +2418,8 @@ bool build_dir_impl(const BuildOptions *options, const BuildDirParams params) {
   char output_name[BUILD_NAME_MAX];
   char flags_file[BUILD_PATH_MAX];
 
-  if (strrchr(params.output_name, '.') != NULL) {
-    int n = snprintf(output_name, sizeof(output_name), "%s", params.output_name);
-
-    if (n < 0 || (size_t)n >= sizeof(output_name)) {
-      LOG_ERROR("Output name is too long: %s", params.output_name);
-      return false;
-    }
-  } else if (!make_output_name(output_name, sizeof(output_name), params.output_name, NULL)) {
+  // NOTE: A name with an extension is used as is, any other gets EXE_SUFFIX.
+  if (!make_output_name(output_name, sizeof(output_name), params.output_name, strchr(params.output_name, '.') != NULL ? "" : NULL)) {
     LOG_ERROR("Output name is too long: %s", params.output_name);
     return false;
   }
@@ -2775,7 +2542,6 @@ static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) 
     return false;
   }
 
-  // NOTE: Arguments go to the runner as is, in place of tests.
   if (args != NULL && args->count > 0) {
     for (size_t i = 0; i < args->count; i++) {
       if (!command_add(&command, args->values[i])) {
@@ -2794,10 +2560,8 @@ static bool run_tests(const BuildOptions *options, OptlyCommand *tests_command) 
   return run_command(command.args, options->dry_run) == 0;
 }
 
-static bool write_file(const BuildOptions *options, const char *filename, const char *data, size_t size) {
-  LOG_TRACE("write_file(%p, \"%s\", %p, %zu)", (void *)options, filename, (void *)data, size);
-
-  LOG_VERBOSE("Writing file %s...", filename);
+static bool write_file(const BuildOptions *options, const char *filename, const char *text) {
+  LOG_TRACE("write_file(%p, \"%s\", %p)", (void *)options, filename, (void *)text);
 
   if (is_fs(filename, FS_FILE)) {
     LOG_INFO("Skipping existing file: %s", filename);
@@ -2809,37 +2573,13 @@ static bool write_file(const BuildOptions *options, const char *filename, const 
     return true;
   }
 
-  FILE *f = fopen(filename, "w");
-
-  if (!f) {
-    LOG_ERROR("Cannot open file %s: %s", filename, strerror(errno));
-    return false;
-  }
-
-  errno              = 0;
-  size_t written     = fwrite(data, 1, size, f);
-  int    write_error = ferror(f);
-  int    write_errno = errno;
-
-  errno            = 0;
-  int close_status = fclose(f);
-  int close_errno  = errno;
-
-  if (written != size || write_error) {
-    LOG_ERROR("Cannot write file %s: %s", filename, write_errno ? strerror(write_errno) : "I/O error");
-    return false;
-  }
-
-  if (close_status != 0) {
-    LOG_ERROR("Cannot close file %s: %s", filename, close_errno ? strerror(close_errno) : "I/O error");
+  if (!save_file(filename, text, strlen(text))) {
     return false;
   }
 
   LOG_INFO("Created %s", filename);
   return true;
 }
-
-#define WRITE_FILE(options_, filename_, data_) write_file((options_), (filename_), (data_), sizeof(data_) - 1)
 
 static bool bootstrap(const BuildOptions *options, const char *proj_name, const char *github, bool is_stb) {
   LOG_TRACE("bootstrap(%p, \"%s\", \"%s\", %s)", (void *)options, LOG_STR(proj_name), LOG_STR(github), is_stb ? "true" : "false");
@@ -3252,11 +2992,11 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
   snprintf(main_text, sizeof(main_text), "%s", main);
   snprintf(clangd_text, sizeof(clangd_text), "%s", clangd);
 
-  for (size_t i = 0; proj_name != NULL && proj_name[i] != '\0' && i < sizeof(upper) - 1; i++) {
+  for (size_t i = 0; proj_name[i] != '\0' && i < sizeof(upper) - 1; i++) {
     upper[i] = proj_name[i] >= 'a' && proj_name[i] <= 'z' ? (char)(proj_name[i] - 'a' + 'A') : proj_name[i];
   }
 
-  for (const char *p = lib_h; proj_name != NULL && *p != '\0'; p++) {
+  for (const char *p = lib_h; *p != '\0'; p++) {
     const char *piece = *p == '$' ? upper : *p == '@' ? proj_name
                                                       : p;
     size_t      len   = piece == p ? 1 : strlen(piece);
@@ -3300,16 +3040,16 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
          ensure_dir(options, ".github") &&
          ensure_dir(options, ".github/workflows") &&
 
-         write_file(options, "LICENSE", license_text, strlen(license_text)) &&
-         write_file(options, "README.md", readme_text, strlen(readme_text)) &&
-         write_file(options, "src/main.c", main_text, strlen(main_text)) &&
-         (!is_stb || write_file(options, lib_path, lib_text, strlen(lib_text))) &&
-         WRITE_FILE(options, ".github/workflows/ci.yml", ci) &&
-         WRITE_FILE(options, ".github/workflows/cd.yml", cd) &&
-         WRITE_FILE(options, ".clang-format", clang_format) &&
-         write_file(options, ".clangd", clangd_text, strlen(clangd_text)) &&
-         WRITE_FILE(options, ".gitignore", gitignore) &&
-         WRITE_FILE(options, "CHANGELOG.md", changelog);
+         write_file(options, "LICENSE", license_text) &&
+         write_file(options, "README.md", readme_text) &&
+         write_file(options, "src/main.c", main_text) &&
+         (!is_stb || write_file(options, lib_path, lib_text)) &&
+         write_file(options, ".github/workflows/ci.yml", ci) &&
+         write_file(options, ".github/workflows/cd.yml", cd) &&
+         write_file(options, ".clang-format", clang_format) &&
+         write_file(options, ".clangd", clangd_text) &&
+         write_file(options, ".gitignore", gitignore) &&
+         write_file(options, "CHANGELOG.md", changelog);
 }
 
 static bool release_is_newer(const uint16_t a[3], const uint16_t b[3]) {
@@ -3856,8 +3596,8 @@ static BuildOptions build_options(OptlyCommand *command) {
     }
   }
 
-  for (size_t i = 0; i < sizeof(build_log_level_names) / sizeof(build_log_level_names[0]); i++) {
-    if (strcmp(level, build_log_level_names[i]) == 0) {
+  for (size_t i = 0; i < sizeof(build_log_levels) / sizeof(build_log_levels[0]); i++) {
+    if (strcmp(level, build_log_levels[i].name) == 0) {
       build_log_min_level = (BuildLogLevel)i;
     }
   }
@@ -3870,7 +3610,7 @@ static BuildOptions build_options(OptlyCommand *command) {
     build_log_min_level = BUILD_LOG_WARN;
   }
 
-  LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s sanitizer=%s log_level=%s color=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.sanitizer, build_log_level_names[build_log_min_level], build_color_names[build_log_color]);
+  LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s sanitizer=%s log_level=%s color=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.sanitizer, build_log_levels[build_log_min_level].name, build_color_names[build_log_color]);
 
   if (optly_get_flag(command, "sanitizer")->present && !options.debug) {
     LOG_WARN("--sanitizer only applies to debug builds (-d)");
@@ -4099,9 +3839,7 @@ int main(int argc, char **argv) {
     return BUILD_EXIT_FAILED;
   }
 
-  OptlyErrors errors = optly_parse_args(argc, argv, &command);
-
-  if (errors.count > 0) {
+  if (optly_parse_args(argc, argv, &command) > 0) {
     return BUILD_EXIT_USAGE;
   }
 

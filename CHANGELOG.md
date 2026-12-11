@@ -20,6 +20,20 @@
   `build_dir()` without an output name is an error when it runs (was: when
   it compiles).
 
+### Added
+
+- `text_printf()` prints into a growing `Text`, `save_file()` writes a whole
+  file.
+
+### Changed
+
+- `bootstrap` writes its files with LF line endings on Windows too (was:
+  CRLF). Git stores them as LF either way.
+- The bundled optly keeps only what `build.c` uses: bool, string and enum
+  flags, commands and positionals. `optly_parse_args()` returns the number
+  of errors.
+- `write_file()` takes a string; `WRITE_FILE()` is gone.
+
 ## v2.1.1
 
 ### Fixed
