@@ -35,6 +35,11 @@
 
 ### Added
 
+- Sanitizers on Windows: clang gets `-fsanitize=address` or `undefined`,
+  cl gets `/fsanitize=address`. Windows has no thread sanitizer and MinGW gcc
+  has none, so these warn and build without one, as does cl with `thread` or
+  `undefined` (cl ignored `--sanitizer` before). The program finds the
+  sanitizer DLL on PATH, which a Developer Command Prompt sets up.
 - `text_printf()` prints into a growing `Text`, `save_file()` writes a whole
   file.
 

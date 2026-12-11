@@ -1361,35 +1361,6 @@ static bool copy_file_mtime(const char *source, const char *destination) {
 #endif
 }
 
-static const char *debug_sanitizer(const char *sanitizer) {
-  LOG_TRACE("debug_sanitizer(\"%s\")", sanitizer);
-
-#ifdef _WIN32
-  static bool warned = false;
-
-  if (!warned && strcmp(sanitizer, "none") != 0) {
-    LOG_WARN("Sanitizers are not supported on Windows yet, building without one");
-    warned = true;
-  }
-
-  return NULL;
-#else
-  if (strcmp(sanitizer, "address") == 0) {
-    return "-fsanitize=address";
-  }
-
-  if (strcmp(sanitizer, "thread") == 0) {
-    return "-fsanitize=thread";
-  }
-
-  if (strcmp(sanitizer, "undefined") == 0) {
-    return "-fsanitize=undefined";
-  }
-
-  return NULL;
-#endif
-}
-
 static const char *path_basename(const char *path) {
   LOG_TRACE("path_basename(\"%s\")", path);
 
@@ -1633,6 +1604,44 @@ static bool compiler_uses_msvc_options(const char *compiler) {
          strcmp(name, "clang-cl.exe") == 0;
 }
 
+// NOTE: Windows has no thread sanitizer, MinGW gcc has no sanitizers and cl has only address.
+static const char *debug_sanitizer(const char *compiler, const char *sanitizer, bool msvc) {
+  LOG_TRACE("debug_sanitizer(\"%s\", \"%s\", %s)", compiler, sanitizer, msvc ? "true" : "false");
+
+  static bool warned = false;
+  const char *name   = path_basename(compiler);
+  const char *flag   = NULL;
+
+  if (strcmp(sanitizer, "none") == 0) {
+    return NULL;
+  }
+
+  if (msvc) {
+    flag = strcmp(sanitizer, "address") == 0 ? "/fsanitize=address" : NULL;
+  } else if (strcmp(sanitizer, "address") == 0) {
+    flag = "-fsanitize=address";
+  } else if (strcmp(sanitizer, "thread") == 0) {
+    flag = "-fsanitize=thread";
+  } else if (strcmp(sanitizer, "undefined") == 0) {
+    flag = "-fsanitize=undefined";
+  }
+
+#ifdef _WIN32
+  bool gcc = strncmp(name, "gcc", 3) == 0 || strncmp(name, "g++", 3) == 0 || strstr(name, "-gcc") != NULL || strstr(name, "-g++") != NULL;
+
+  if (!msvc && (gcc || strcmp(sanitizer, "thread") == 0)) {
+    flag = NULL;
+  }
+#endif
+
+  if (flag == NULL && !warned) {
+    LOG_WARN("No %s sanitizer for %s, building without one", sanitizer, name);
+    warned = true;
+  }
+
+  return flag;
+}
+
 static bool build_command_gcc_clang(BuildCommand *command, const char *compiler, BuildLanguage language, const BuildOptions *options, const char *output, const char *const sources[]) {
   LOG_TRACE("build_command_gcc_clang(%p, \"%s\", %d, %p, \"%s\", %p)", (void *)command, compiler, language, (void *)options, output, (void *)sources);
 
@@ -1654,7 +1663,7 @@ static bool build_command_gcc_clang(BuildCommand *command, const char *compiler,
       return false;
     }
 
-    const char *sanitizer = debug_sanitizer(options->sanitizer);
+    const char *sanitizer = debug_sanitizer(compiler, options->sanitizer, false);
 
     if (sanitizer != NULL && (!command_add(command, sanitizer) || !command_add(command, "-fno-omit-frame-pointer"))) {
       return false;
@@ -1679,10 +1688,13 @@ static bool build_command_msvc(BuildCommand *command, const char *compiler, Buil
       ? build_msvc_debug_flags
       : build_msvc_release_flags;
 
+  const char *sanitizer = options->debug ? debug_sanitizer(compiler, options->sanitizer, true) : NULL;
+
   return command_add(command, compiler) &&
          command_add(command, standard_flag) &&
          command_add_many(command, build_msvc_common_flags) &&
          command_add_many(command, optimization_flags) &&
+         (sanitizer == NULL || command_add(command, sanitizer)) &&
          command_add_many(command, build_msvc_include_flags) &&
          command_add_many(command, sources) &&
          command_add(command, "/Fe:") &&
