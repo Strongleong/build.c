@@ -98,14 +98,15 @@ jobs:
         shell: cmd
         run: build.exe -c cl -x cl
 
-      # NOTE: The tests call cc and c++ with gcc-style flags. LLVM's clang takes those and builds with the MSVC headers,
-      # runtime and linker. The copies stay next to clang, which finds its own headers from there.
+      # NOTE: The tests call cc and c++ with gcc-style flags. Clang takes those and builds with the MSVC headers, runtime
+      # and linker. It must be the clang that comes with Visual Studio: the MSVC C++ headers refuse an older one, like the
+      # one in C:\Program Files\LLVM. The copies stay next to clang, which finds its own headers from there.
       - name: Add cc and c++
         shell: bash
         run: |
-          llvm="/c/Program Files/LLVM/bin"
+          llvm="$(cygpath -u "$VCINSTALLDIR")Tools/Llvm/x64/bin"
           cp "$llvm/clang.exe" "$llvm/cc.exe"
-          cp "$llvm/clang++.exe" "$llvm/c++.exe"
+          cp "$llvm/clang.exe" "$llvm/c++.exe"
           cygpath -w "$llvm" >> "$GITHUB_PATH"
 
       - name: Build Strum
