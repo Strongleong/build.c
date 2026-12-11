@@ -93,7 +93,6 @@
 #define BUILD_SELF_SOURCE "build.c"
 #define BUILD_PATH_MAX    4096
 #define BUILD_NAME_MAX    260
-#define BUILD_COMMAND_MAX 8192
 #define BUILD_MAX_ENTRIES 256
 #define BUILD_MAX_SOURCES 64
 #define BUILD_MAX_FLAGS   64
@@ -1653,6 +1652,13 @@ typedef struct BuildCommand {
   size_t count;
 } BuildCommand;
 
+// NOTE: Grows as text is printed into it; data is NUL-terminated once anything was printed.
+typedef struct Text {
+  char  *data;
+  size_t len;
+  size_t cap;
+} Text;
+
 typedef enum WalkAction {
   WALK_NEXT,
   WALK_SKIP,
@@ -1683,8 +1689,8 @@ typedef struct Release {
 static char   built_names[BUILD_MAX_TARGETS][BUILD_NAME_MAX];
 static size_t built_count;
 
-// NOTE: Entries for compile_commands.json, collected during the build and written when it succeeds.
-static FILE  *compile_commands;
+// NOTE: Entries for compile_commands.json, collected while compile_commands_dir is set and written when the build succeeds.
+static Text   compile_commands;
 static size_t compile_commands_count;
 static char   compile_commands_dir[BUILD_PATH_MAX];
 
@@ -1796,158 +1802,123 @@ static bool build_command(BuildCommand *command, const char *compiler, BuildLang
   return build_command_gcc_clang(command, compiler, language, options, output, sources);
 }
 
-static bool format_command(char *out, size_t cap, char *const argv[]) {
-  LOG_TRACE("format_command(%p, %zu, %p)", (void *)out, cap, (void *)argv);
+// NOTE: Exits when out of memory. No TRACE here: called for every character of a command.
+static void text_printf(Text *text, const char *format, ...) {
+  va_list args;
 
-  size_t len = 0;
+  va_start(args, format);
+  int len = vsnprintf(NULL, 0, format, args);
+  va_end(args);
+
+  if (len < 0) {
+    LOG_FATAL("Could not format '%s'", format);
+    exit(BUILD_EXIT_FAILED);
+  }
+
+  if (text->len + (size_t)len + 1 > text->cap) {
+    text->cap  = 2 * (text->len + (size_t)len + 1);
+    text->data = realloc(text->data, text->cap);
+
+    if (text->data == NULL) {
+      LOG_FATAL("Out of memory");
+      exit(BUILD_EXIT_FAILED);
+    }
+  }
+
+  va_start(args, format);
+  vsnprintf(text->data + text->len, text->cap - text->len, format, args);
+  va_end(args);
+
+  text->len += (size_t)len;
+}
+
+static void format_command(Text *text, char *const argv[]) {
+  LOG_TRACE("format_command(%p, %p)", (void *)text, (void *)argv);
 
   for (size_t i = 0; argv[i] != NULL; i++) {
-    const char *arg   = argv[i];
-    bool        quote = strpbrk(arg, " \t\"\\") != NULL;
+    bool quote = strpbrk(argv[i], " \t\"\\") != NULL;
 
-    if (i > 0) {
-      if (len + 1 >= cap) {
-        return false;
-      }
+    text_printf(text, "%s%s", i > 0 ? " " : "", quote ? "\"" : "");
 
-      out[len++] = ' ';
+    for (const char *p = argv[i]; *p != '\0'; p++) {
+      text_printf(text, quote && (*p == '"' || *p == '\\') ? "\\%c" : "%c", *p);
     }
 
-    if (quote) {
-      if (len + 1 >= cap) {
-        return false;
-      }
-
-      out[len++] = '"';
-    }
-
-    for (const char *p = arg; *p != '\0'; p++) {
-      if (quote && (*p == '"' || *p == '\\')) {
-        if (len + 1 >= cap) {
-          return false;
-        }
-
-        out[len++] = '\\';
-      }
-
-      if (len + 1 >= cap) {
-        return false;
-      }
-
-      out[len++] = *p;
-    }
-
-    if (quote) {
-      if (len + 1 >= cap) {
-        return false;
-      }
-
-      out[len++] = '"';
-    }
+    text_printf(text, "%s", quote ? "\"" : "");
   }
-
-  if (len >= cap) {
-    return false;
-  }
-
-  out[len] = '\0';
-  return true;
 }
 
 static int run_command(char *const argv[], bool dry_run) {
   LOG_TRACE("run_command(%p, %s)", (void *)argv, dry_run ? "true" : "false");
 
-  char text[BUILD_COMMAND_MAX];
+  Text text   = {0};
+  int  status = 0;
 
-  if (format_command(text, sizeof(text), argv)) {
-    LOG_INFO("+ %s", text);
-  } else {
-    LOG_WARN("Command is too long to format for logging");
+  format_command(&text, argv);
+  LOG_INFO("+ %s", text.data);
+
+  if (!dry_run) {
+    status = process_run(argv);
+    LOG_DEBUG("%s exited with status %d", argv[0], status);
   }
-
-  if (dry_run) {
-    return 0;
-  }
-
-  int status = process_run(argv);
-
-  LOG_DEBUG("%s exited with status %d", argv[0], status);
 
   if (status != 0) {
-    if (format_command(text, sizeof(text), argv)) {
-      LOG_ERROR("Command failed (%d): %s", status, text);
-    } else {
-      LOG_ERROR("Command failed with status %d", status);
-    }
+    LOG_ERROR("Command failed (%d): %s", status, text.data);
   }
 
+  free(text.data);
   return status;
 }
 
-static bool copy_stream_to_file(FILE *from, const char *path) {
-  LOG_TRACE("copy_stream_to_file(%p, \"%s\")", (void *)from, path);
+static bool save_file(const char *path, const char *data, size_t size) {
+  LOG_TRACE("save_file(\"%s\", %p, %zu)", path, (void *)data, size);
 
-  FILE *to = fopen(path, "wb");
+  FILE *file = fopen(path, "wb");
+  bool  ok   = file != NULL && fwrite(data, 1, size, file) == size;
 
-  if (to == NULL) {
-    LOG_ERROR("Could not open %s for writing: %s", path, strerror(errno));
-    return false;
+  if (file != NULL && fclose(file) != 0) {
+    ok = false;
   }
-
-  char chunk[BUILD_LINE_MAX];
-  bool ok = true;
-
-  rewind(from);
-
-  for (size_t n = fread(chunk, 1, sizeof(chunk), from); n > 0 && ok; n = fread(chunk, 1, sizeof(chunk), from)) {
-    ok = fwrite(chunk, 1, n, to) == n;
-  }
-
-  ok = fclose(to) == 0 && ok && !ferror(from);
 
   if (!ok) {
-    LOG_ERROR("Could not write %s", path);
+    LOG_ERROR("Could not write %s: %s", path, strerror(errno));
   }
 
   return ok;
 }
 
 // NOTE: No TRACE here: called for every argument.
-static void json_write_string(FILE *file, const char *text) {
-  fputc('"', file);
+static void json_write_string(Text *json, const char *text) {
+  text_printf(json, "\"");
 
   for (const char *p = text; *p != '\0'; p++) {
     unsigned char c = (unsigned char)*p;
 
     if (c == '"' || c == '\\') {
-      fprintf(file, "\\%c", c);
+      text_printf(json, "\\%c", c);
     } else if (c < 0x20) {
-      fprintf(file, "\\u%04x", c);
+      text_printf(json, "\\u%04x", c);
     } else {
-      fputc(c, file);
+      text_printf(json, "%c", c);
     }
   }
 
-  fputc('"', file);
+  text_printf(json, "\"");
 }
 
 static bool compile_commands_open(void) {
   LOG_TRACE("compile_commands_open()");
 
+  compile_commands.len   = 0;
+  compile_commands_count = 0;
+
   if (getcwd(compile_commands_dir, sizeof(compile_commands_dir)) == NULL) {
     LOG_ERROR("Could not get the current directory: %s", strerror(errno));
+    compile_commands_dir[0] = '\0';
     return false;
   }
 
-  compile_commands = tmpfile();
-
-  if (compile_commands == NULL) {
-    LOG_ERROR("Could not create a temporary file: %s", strerror(errno));
-    return false;
-  }
-
-  compile_commands_count = 0;
-  fputs("[", compile_commands);
+  text_printf(&compile_commands, "[");
   return true;
 }
 
@@ -1955,18 +1926,18 @@ static bool compile_commands_open(void) {
 static void compile_commands_add(char *const argv[], const char *const sources[], const char *output) {
   LOG_TRACE("compile_commands_add(%p, %p, \"%s\")", (void *)argv, (void *)sources, output);
 
-  if (compile_commands == NULL) {
+  if (compile_commands_dir[0] == '\0') {
     return;
   }
 
   for (size_t i = 0; sources[i] != NULL; i++) {
-    fputs(compile_commands_count++ == 0 ? "\n  {\n    \"directory\": " : ",\n  {\n    \"directory\": ", compile_commands);
-    json_write_string(compile_commands, compile_commands_dir);
-    fputs(",\n    \"file\": ", compile_commands);
-    json_write_string(compile_commands, sources[i]);
-    fputs(",\n    \"output\": ", compile_commands);
-    json_write_string(compile_commands, output);
-    fputs(",\n    \"arguments\": [", compile_commands);
+    text_printf(&compile_commands, "%s\n  {\n    \"directory\": ", compile_commands_count++ == 0 ? "" : ",");
+    json_write_string(&compile_commands, compile_commands_dir);
+    text_printf(&compile_commands, ",\n    \"file\": ");
+    json_write_string(&compile_commands, sources[i]);
+    text_printf(&compile_commands, ",\n    \"output\": ");
+    json_write_string(&compile_commands, output);
+    text_printf(&compile_commands, ",\n    \"arguments\": [");
 
     for (size_t j = 0, written = 0; argv[j] != NULL; j++) {
       bool other_source = false;
@@ -1979,46 +1950,36 @@ static void compile_commands_add(char *const argv[], const char *const sources[]
         continue;
       }
 
-      if (written++ > 0) {
-        fputs(", ", compile_commands);
-      }
-
-      json_write_string(compile_commands, argv[j]);
+      text_printf(&compile_commands, "%s", written++ > 0 ? ", " : "");
+      json_write_string(&compile_commands, argv[j]);
     }
 
-    fputs("]\n  }", compile_commands);
+    text_printf(&compile_commands, "]\n  }");
   }
 }
 
 static bool compile_commands_write(const BuildOptions *options) {
   LOG_TRACE("compile_commands_write(%p)", (void *)options);
 
-  if (compile_commands == NULL) {
+  if (compile_commands_dir[0] == '\0') {
     return true;
   }
 
-  bool ok = true;
+  compile_commands_dir[0] = '\0';
 
   if (options->dry_run) {
     LOG_VERBOSE("Would write %s", BUILD_COMPILE_COMMANDS);
-  } else {
-    fputs("\n]\n", compile_commands);
-
-    if (ferror(compile_commands)) {
-      LOG_ERROR("Could not collect entries for %s", BUILD_COMPILE_COMMANDS);
-      ok = false;
-    } else {
-      ok = copy_stream_to_file(compile_commands, BUILD_COMPILE_COMMANDS);
-    }
-
-    if (ok) {
-      LOG_VERBOSE("Wrote %s (%zu entr%s)", BUILD_COMPILE_COMMANDS, compile_commands_count, compile_commands_count == 1 ? "y" : "ies");
-    }
+    return true;
   }
 
-  fclose(compile_commands);
-  compile_commands = NULL;
-  return ok;
+  text_printf(&compile_commands, "\n]\n");
+
+  if (!save_file(BUILD_COMPILE_COMMANDS, compile_commands.data, compile_commands.len)) {
+    return false;
+  }
+
+  LOG_VERBOSE("Wrote %s (%zu entr%s)", BUILD_COMPILE_COMMANDS, compile_commands_count, compile_commands_count == 1 ? "y" : "ies");
+  return true;
 }
 
 static bool ensure_dir(const BuildOptions *options, const char *path) {
@@ -2373,23 +2334,14 @@ static bool is_text_file(const char *path) {
 static bool edit_file_lines(const BuildOptions *options, const char *path, LineEditFn *edit, void *data, bool *changed) {
   LOG_TRACE("edit_file_lines(%p, \"%s\", <edit>, %p, %p)", (void *)options, path, data, (void *)changed);
 
-  FILE *in  = fopen(path, "rb");
-  FILE *out = tmpfile();
+  FILE *in = fopen(path, "rb");
 
-  if (in == NULL || out == NULL) {
-    LOG_ERROR("Could not open %s or a temporary file: %s", path, strerror(errno));
-
-    if (in != NULL) {
-      fclose(in);
-    }
-
-    if (out != NULL) {
-      fclose(out);
-    }
-
+  if (in == NULL) {
+    LOG_ERROR("Could not open %s: %s", path, strerror(errno));
     return false;
   }
 
+  Text   out = {0};
   char   line[BUILD_LINE_MAX];
   size_t line_no = 0;
   bool   whole   = true;
@@ -2409,10 +2361,10 @@ static bool edit_file_lines(const BuildOptions *options, const char *path, LineE
       *changed = true;
     }
 
-    fputs(line, out);
+    text_printf(&out, "%s", line);
   }
 
-  bool ok = !ferror(in) && !ferror(out);
+  bool ok = !ferror(in);
 
   fclose(in);
 
@@ -2421,11 +2373,11 @@ static bool edit_file_lines(const BuildOptions *options, const char *path, LineE
   }
 
   if (ok && *changed && !options->dry_run) {
-    ok = copy_stream_to_file(out, path);
+    ok = save_file(path, out.data, out.len);
     LOG_VERBOSE("Updated %s", path);
   }
 
-  fclose(out);
+  free(out.data);
   return ok;
 }
 

@@ -238,3 +238,46 @@ cc
 :blob stderr_contains 53
 [BUILD] ERROR   Invalid enum value 'huge' for --bump
 
+
+:test a_real_release_rewrites_the_files
+:command prepare
+:blob executable 2
+sh
+:blob args 299
+-c "mkdir -p .side_effects/real/src && cp -R CHANGELOG.md docs include .side_effects/real/ && cp build.c .side_effects/real/ && echo 'int main(void) { return 0; }' > .side_effects/real/src/main.c && cp .side_effects/real/src/main.c .side_effects/real/app.c && cc build.c -o .side_effects/real/build"
+:int return 0
+:command release
+:blob executable 2
+sh
+:blob args 73
+-c "cd .side_effects/real && ./build -s -c cc -x c++ release -b patch -f"
+:int return 0
+:file_contains 31 .side_effects/real/CHANGELOG.md 109
+# Changelog
+
+## Upcoming
+
+## v41.41.42
+
+### Added
+
+- Something new
+
+## v41.41.41
+
+### Added
+
+- First release
+
+:file_contains 33 .side_effects/real/docs/notes.txt 107
+Current: v41.41.42
+Mixed: v41.41.42 and v41.41.410
+Untouched: v41.41.410 v141.41.41 xv41.41.41 v41.41.41.1
+
+:file_contains 33 .side_effects/real/include/demo.h 123
+#define DEMO_VERSION_MAJOR 41
+#define DEMO_VERSION_MINOR 41
+#define DEMO_VERSION_PATCH 42
+#define DEMO_VERSION "v41.41.42"
+
+:file 26 .side_effects/real/out/app

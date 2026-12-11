@@ -12,6 +12,9 @@
 - A `./build` older than `build.c` rebuilds before it checks its arguments,
   so it takes a flag or a command just added to `build.c`. It said
   `Unknown command` until a plain `./build` rebuilt it.
+- `compile_commands.json` and `release` work on Windows without admin rights.
+  They used `tmpfile()`, which Windows creates in the root of the drive; the
+  text is collected in memory now.
 
 ## v2.1.1
 

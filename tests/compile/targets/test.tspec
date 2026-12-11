@@ -391,3 +391,20 @@ sh
 :file 28 .side_effects/proj/out/hello
 :file 28 .side_effects/proj/out/multi
 :file 26 .side_effects/proj/out/app
+
+
+:test a_command_with_spaces_and_quotes_is_shown_quoted
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 39
+-r -c "my ""c\c""" -o .side_effects/out
+:int return 0
+:blob stdout_contains 102
+[BUILD] INFO    + "my \"c\\c\"" -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out/app
