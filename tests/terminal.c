@@ -3,6 +3,7 @@
  *
  * Runs a command in a pseudo-terminal and prints what it wrote, so tests can
  * see colored output. The terminal turns "\n" into "\r\n"; the "\r" is dropped.
+ * ESC is printed as "^[", like cat -v, so the .tspec stays plain text.
  *
  * Usage: terminal <command> [args...]
  */
@@ -14,6 +15,18 @@
 #include <stdlib.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+static void print_output(const char *buffer, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    if (buffer[i] == '\x1b') {
+      fputs("^[", stdout);
+    } else if (buffer[i] != '\r') {
+      putchar(buffer[i]);
+    }
+  }
+
+  fflush(stdout);
+}
 
 int main(int argc, char **argv) {
   if (argc < 2) {
@@ -58,11 +71,7 @@ int main(int argc, char **argv) {
 
   // NOTE: Reading the master fails with EIO once the command and its children have closed the terminal.
   for (ssize_t count = read(master, buffer, sizeof(buffer)); count > 0; count = read(master, buffer, sizeof(buffer))) {
-    for (ssize_t i = 0; i < count; i++) {
-      if (buffer[i] != '\r') {
-        putchar(buffer[i]);
-      }
-    }
+    print_output(buffer, (size_t)count);
   }
 
   int status = 0;
