@@ -2,6 +2,8 @@
 
 ## Upcoming
 
+## v2.2.0
+
 ### Fixed
 
 - Self-rebuild on Windows: the running `build.exe` is renamed to
