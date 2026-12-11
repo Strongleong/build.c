@@ -19,6 +19,10 @@
   ISO C99, so `build.c` compiles with `-std=c99 -pedantic` without warnings.
   `build_dir()` without an output name is an error when it runs (was: when
   it compiles).
+- On Windows an argument with a space or a quote reaches the program as it
+  is. `_spawnvp` joins the arguments with spaces, so `-DGREETING="hi"` from a
+  flags file lost its quotes and a compiler under `C:\Program Files` was cut
+  in two. The `+ ...` line shows the command line the way Windows gets it.
 
 ### Added
 

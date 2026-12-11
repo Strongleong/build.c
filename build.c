@@ -968,6 +968,93 @@ static size_t optly_parse_args(int argc, char *argv[], OptlyCommand *main_cmd) {
 
 // end of optly.h
 
+// NOTE: Exit codes of ./build, also listed in --help.
+typedef enum BuildExit {
+  BUILD_EXIT_OK      = 0,
+  BUILD_EXIT_FAILED  = 1,
+  BUILD_EXIT_USAGE   = 2,
+  BUILD_EXIT_NOTHING = 3
+} BuildExit;
+
+// NOTE: Grows as text is printed into it; data is NUL-terminated once anything was printed.
+typedef struct Text {
+  char  *data;
+  size_t len;
+  size_t cap;
+} Text;
+
+// NOTE: Exits when out of memory. No TRACE here: called for every character of a command.
+static void text_printf(Text *text, const char *format, ...) {
+  va_list args;
+
+  va_start(args, format);
+  int len = vsnprintf(NULL, 0, format, args);
+  va_end(args);
+
+  if (len < 0) {
+    LOG_FATAL("Could not format '%s'", format);
+    exit(BUILD_EXIT_FAILED);
+  }
+
+  if (text->len + (size_t)len + 1 > text->cap) {
+    text->cap  = 2 * (text->len + (size_t)len + 1);
+    text->data = realloc(text->data, text->cap);
+
+    if (text->data == NULL) {
+      LOG_FATAL("Out of memory");
+      exit(BUILD_EXIT_FAILED);
+    }
+  }
+
+  va_start(args, format);
+  vsnprintf(text->data + text->len, text->cap - text->len, format, args);
+  va_end(args);
+
+  text->len += (size_t)len;
+}
+
+// NOTE: Quoted for a POSIX shell, or on Windows the way the C runtime of the child splits its command line again.
+// NOTE: No TRACE here: called for every argument.
+static void quote_arg(Text *text, const char *arg) {
+#ifdef _WIN32
+  if (*arg != '\0' && strpbrk(arg, " \t\"") == NULL) {
+    text_printf(text, "%s", arg);
+    return;
+  }
+
+  text_printf(text, "\"");
+
+  for (const char *p = arg;; p++) {
+    size_t slashes = strspn(p, "\\");
+
+    p += slashes;
+
+    // NOTE: Backslashes are doubled only before a quote, the closing one included.
+    for (size_t i = 0; i < (*p == '"' || *p == '\0' ? 2 * slashes : slashes); i++) {
+      text_printf(text, "\\");
+    }
+
+    if (*p == '\0') {
+      break;
+    }
+
+    text_printf(text, "%s%c", *p == '"' ? "\\" : "", *p);
+  }
+
+  text_printf(text, "\"");
+#else
+  bool quote = strpbrk(arg, " \t\"\\") != NULL;
+
+  text_printf(text, "%s", quote ? "\"" : "");
+
+  for (const char *p = arg; *p != '\0'; p++) {
+    text_printf(text, "%s%c", quote && (*p == '"' || *p == '\\') ? "\\" : "", *p);
+  }
+
+  text_printf(text, "%s", quote ? "\"" : "");
+#endif
+}
+
 // start of platform-specific code
 #ifdef _WIN32
 #define PATH_SEP          "\\"
@@ -1096,13 +1183,27 @@ static int process_run(char *const argv[]) {
   fflush(stderr);
 
 #ifdef _WIN32
-  intptr_t status = _spawnvp(_P_WAIT, argv[0], (const char *const *)argv);
+  // NOTE: _spawnvp joins the arguments with spaces, so each one is quoted the way the child splits them again.
+  Text        quoted = {0};
+  size_t      starts[BUILD_MAX_ARGS];
+  const char *args[BUILD_MAX_ARGS + 1];
+  size_t      count = 0;
 
-  if (status == -1) {
-    return -1;
+  for (; argv[count] != NULL && count < BUILD_MAX_ARGS; count++) {
+    starts[count] = quoted.len;
+    quote_arg(&quoted, argv[count]);
+    text_printf(&quoted, "%c", '\0');
   }
 
-  return (int)status;
+  for (size_t i = 0; i < count; i++) {
+    args[i] = quoted.data + starts[i];
+  }
+
+  args[count]     = NULL;
+  intptr_t status = argv[count] == NULL ? _spawnvp(_P_WAIT, argv[0], args) : -1;
+
+  free(quoted.data);
+  return status == -1 ? -1 : (int)status;
 #else
   pid_t pid = fork();
 
@@ -1444,25 +1545,10 @@ typedef struct BuildOptions {
   const char *sanitizer;
 } BuildOptions;
 
-// NOTE: Exit codes of ./build, also listed in --help.
-typedef enum BuildExit {
-  BUILD_EXIT_OK      = 0,
-  BUILD_EXIT_FAILED  = 1,
-  BUILD_EXIT_USAGE   = 2,
-  BUILD_EXIT_NOTHING = 3
-} BuildExit;
-
 typedef struct BuildCommand {
   char  *args[BUILD_MAX_ARGS];
   size_t count;
 } BuildCommand;
-
-// NOTE: Grows as text is printed into it; data is NUL-terminated once anything was printed.
-typedef struct Text {
-  char  *data;
-  size_t len;
-  size_t cap;
-} Text;
 
 typedef enum WalkAction {
   WALK_NEXT,
@@ -1601,49 +1687,12 @@ static bool build_command(BuildCommand *command, const char *compiler, BuildLang
   return build_command_gcc_clang(command, compiler, language, options, output, sources);
 }
 
-// NOTE: Exits when out of memory. No TRACE here: called for every character of a command.
-static void text_printf(Text *text, const char *format, ...) {
-  va_list args;
-
-  va_start(args, format);
-  int len = vsnprintf(NULL, 0, format, args);
-  va_end(args);
-
-  if (len < 0) {
-    LOG_FATAL("Could not format '%s'", format);
-    exit(BUILD_EXIT_FAILED);
-  }
-
-  if (text->len + (size_t)len + 1 > text->cap) {
-    text->cap  = 2 * (text->len + (size_t)len + 1);
-    text->data = realloc(text->data, text->cap);
-
-    if (text->data == NULL) {
-      LOG_FATAL("Out of memory");
-      exit(BUILD_EXIT_FAILED);
-    }
-  }
-
-  va_start(args, format);
-  vsnprintf(text->data + text->len, text->cap - text->len, format, args);
-  va_end(args);
-
-  text->len += (size_t)len;
-}
-
 static void format_command(Text *text, char *const argv[]) {
   LOG_TRACE("format_command(%p, %p)", (void *)text, (void *)argv);
 
   for (size_t i = 0; argv[i] != NULL; i++) {
-    bool quote = strpbrk(argv[i], " \t\"\\") != NULL;
-
-    text_printf(text, "%s%s", i > 0 ? " " : "", quote ? "\"" : "");
-
-    for (const char *p = argv[i]; *p != '\0'; p++) {
-      text_printf(text, quote && (*p == '"' || *p == '\\') ? "\\%c" : "%c", *p);
-    }
-
-    text_printf(text, "%s", quote ? "\"" : "");
+    text_printf(text, "%s", i > 0 ? " " : "");
+    quote_arg(text, argv[i]);
   }
 }
 
