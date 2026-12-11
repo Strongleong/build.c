@@ -23,6 +23,8 @@
   is. `_spawnvp` joins the arguments with spaces, so `-DGREETING="hi"` from a
   flags file lost its quotes and a compiler under `C:\Program Files` was cut
   in two. The `+ ...` line shows the command line the way Windows gets it.
+- On Windows `Could not stat build.c` says why. It printed whatever `errno`
+  held.
 
 ### Added
 

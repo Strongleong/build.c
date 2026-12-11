@@ -1266,6 +1266,8 @@ static int compare_file_times(const char *source, const char *binary) {
   WIN32_FILE_ATTRIBUTE_DATA binary_data;
 
   if (!GetFileAttributesExA(source, GetFileExInfoStandard, &source_data)) {
+    // NOTE: GetFileAttributesExA does not set errno, which the caller prints.
+    errno = ENOENT;
     return -2;
   }
 
