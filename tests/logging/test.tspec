@@ -25,17 +25,17 @@ env
 :blob args 87
 -u NO_COLOR .side_effects/terminal .side_effects/build -r -l trace -o .side_effects/out
 :int return 0
-:blob stdout_contains 56
-[90m[BUILD][0m [38;5;239mTRACE[0m   is_fs("src", 2)
+:blob stdout_contains 60
+^[[90m[BUILD]^[[0m ^[[38;5;239mTRACE^[[0m   is_fs("src", 2)
 
-:blob stdout_contains 63
-[90m[BUILD][0m [38;5;243mDEBUG[0m   Registered target core
+:blob stdout_contains 67
+^[[90m[BUILD]^[[0m ^[[38;5;243mDEBUG^[[0m   Registered target core
 
-:blob stdout_contains 57
-[90m[BUILD][0m [38;5;37mVERBOSE[0m Building core (C)
+:blob stdout_contains 61
+^[[90m[BUILD]^[[0m ^[[38;5;37mVERBOSE^[[0m Building core (C)
 
-:text stdout_contains 76
-[90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
+:text stdout_contains 80
+^[[90m[BUILD]^[[0m ^[[36mINFO^[[0m    Would create directory: .side_effects/out
 
 
 :test terminal_errors_are_colored
@@ -63,8 +63,8 @@ env
 :blob args 62
 -u NO_COLOR .side_effects/terminal .side_effects/build -l loud
 :int return 2
-:blob stdout 76
-[90m[BUILD][0m [31mERROR[0m   Invalid enum value 'loud' for --log-level
+:blob stdout 80
+^[[90m[BUILD]^[[0m ^[[31mERROR^[[0m   Invalid enum value 'loud' for --log-level
 
 
 :test missing_flag_value_is_an_error
@@ -134,8 +134,8 @@ env
 :blob args 76
 -u NO_COLOR .side_effects/terminal sh -c "cd .side_effects/alone && ./build"
 :int return 1
-:blob stdout 94
-[90m[BUILD][0m [1;97;48;5;88mFATAL[0m   Could not stat build.c: No such file or directory
+:blob stdout 98
+^[[90m[BUILD]^[[0m ^[[1;97;48;5;88mFATAL^[[0m   Could not stat build.c: No such file or directory
 
 
 :test failed_self_rebuild_is_fatal
@@ -243,8 +243,8 @@ env
 :blob args 76
 NO_COLOR= .side_effects/terminal .side_effects/build -r -o .side_effects/out
 :int return 0
-:text stdout_contains 76
-[90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
+:text stdout_contains 80
+^[[90m[BUILD]^[[0m ^[[36mINFO^[[0m    Would create directory: .side_effects/out
 
 
 :test color_never_turns_colors_off
@@ -286,14 +286,13 @@ cc
 -std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
-:blob executable 19
-.side_effects/build
-:blob args 38
--r --color always -o .side_effects/out
+:blob executable 2
+sh
+:blob args 72
+-c ".side_effects/build -r --color always -o .side_effects/out | cat -v"
 :int return 0
-:text stdout_contains 76
-[90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
-
+:blob stdout_contains 79
+^[[90m[BUILD]^[[0m ^[[36mINFO^[[0m    Would create directory: .side_effects/out
 
 :test color_always_beats_no_color_env
 :command compile
@@ -305,14 +304,13 @@ cc
 -std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
 :int return 0
 :command dry_run
-:blob executable 3
-env
-:blob args 69
-NO_COLOR=1 .side_effects/build -r --color always -o .side_effects/out
+:blob executable 2
+sh
+:blob args 83
+-c "NO_COLOR=1 .side_effects/build -r --color always -o .side_effects/out | cat -v"
 :int return 0
-:text stdout_contains 76
-[90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
-
+:blob stdout_contains 79
+^[[90m[BUILD]^[[0m ^[[36mINFO^[[0m    Would create directory: .side_effects/out
 
 :test color_must_be_known
 :command compile
