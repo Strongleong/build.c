@@ -2,6 +2,14 @@
 
 ## Upcoming
 
+### Fixed
+
+- Self-rebuild on Windows: the running `build.exe` is renamed to
+  `build.exe.old` and the new one is built in its place, runs in the
+  foreground and passes on its exit code. It was `build.new.exe` started with
+  `_execvp`, which hands the shell back at once and loses the exit code, and
+  it was rebuilt on every run. `bootstrap` adds both names to `.gitignore`.
+
 ## v2.1.1
 
 ### Fixed

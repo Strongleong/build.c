@@ -1158,7 +1158,6 @@ static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_c
 #ifdef _WIN32
 #define PATH_SEP          "\\"
 #define EXE_SUFFIX        ".exe"
-#define BUILD_SELF_TEMP   ".\\build.new.exe"
 #define BUILD_SELF_BINARY ".\\build.exe"
 #define NULL_DEVICE       "NUL"
 #define getcwd            _getcwd
@@ -1278,6 +1277,20 @@ static bool remove_entry(const char *path, bool dir) {
   return true;
 }
 
+// NOTE: argv[0] may lack ".exe" on Windows.
+static bool self_path(char *out, size_t cap, const char *argv0) {
+  LOG_TRACE("self_path(%p, %zu, \"%s\")", (void *)out, cap, argv0);
+
+#ifdef _WIN32
+  (void)argv0;
+  DWORD len = GetModuleFileNameA(NULL, out, (DWORD)cap);
+  return len > 0 && len < cap;
+#else
+  int len = snprintf(out, cap, "%s", argv0);
+  return len >= 0 && (size_t)len < cap;
+#endif
+}
+
 static int process_run(char *const argv[]) {
   LOG_TRACE("process_run(%p)", (void *)argv);
 
@@ -1324,69 +1337,6 @@ static int process_run(char *const argv[]) {
       return 128 + WTERMSIG(status);
     }
   }
-#endif
-}
-
-static bool process_exec(const char *path, char **argv) {
-  LOG_TRACE("process_exec(\"%s\", %p)", path, (void *)argv);
-
-#ifdef _WIN32
-  argv[0] = (char *)path;
-  _execvp(path, (const char *const *)argv);
-#else
-  (void)path;
-  execvp(argv[0], argv);
-#endif
-
-  return false;
-}
-
-static const char *self_rebuild_output(const char *running_binary) {
-  LOG_TRACE("self_rebuild_output(\"%s\")", running_binary);
-
-#ifdef _WIN32
-  const char *base  = strrchr(running_binary, '\\');
-  const char *slash = strrchr(running_binary, '/');
-
-  if (slash != NULL && (base == NULL || slash > base)) {
-    base = slash;
-  }
-
-  if (base != NULL) {
-    base++;
-  } else {
-    base = running_binary;
-  }
-
-  return strcmp(base, BUILD_SELF_TEMP) == 0 ? BUILD_SELF_BINARY : BUILD_SELF_TEMP;
-#else
-  return running_binary;
-#endif
-}
-
-static bool process_replace_self(const char *path, int argc, char **argv) {
-  LOG_TRACE("process_replace_self(\"%s\", %d, %p)", path, argc, (void *)argv);
-
-#ifdef _WIN32
-  char *restart_argv[BUILD_MAX_ARGS];
-
-  if (argc >= BUILD_MAX_ARGS) {
-    errno = E2BIG;
-    return false;
-  }
-
-  restart_argv[0] = (char *)path;
-
-  for (int i = 1; i < argc; i++) {
-    restart_argv[i] = argv[i];
-  }
-
-  restart_argv[argc] = NULL;
-  return process_exec(path, restart_argv);
-#else
-  (void)path;
-  (void)argc;
-  return process_exec(argv[0], argv);
 #endif
 }
 
@@ -3236,6 +3186,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
   static const char gitignore[] =
     "/out\n"
     "/build\n"
+    "/build.exe\n"
+    "/build.exe.old\n"
     "/compile_commands.json\n"
     "**/.side_effects/\n";
 
@@ -3826,10 +3778,20 @@ static bool release(const BuildOptions *options, const char *bump, const char *v
   return true;
 }
 
-static bool rebuild_if_needed(const char *compiler, int argc, char **argv) {
-  LOG_TRACE("rebuild_if_needed(\"%s\", %d, %p)", compiler, argc, (void *)argv);
+// NOTE: Windows cannot overwrite a running binary but can rename it, so the old one is moved aside for the rebuild.
+static bool rebuild_if_needed(const char *compiler, char **argv) {
+  LOG_TRACE("rebuild_if_needed(\"%s\", %p)", compiler, (void *)argv);
 
-  int comparison = compare_file_times(BUILD_SELF_SOURCE, argv[0]);
+  char binary[BUILD_PATH_MAX];
+  char old[BUILD_PATH_MAX];
+  int  old_len = self_path(binary, sizeof(binary), argv[0]) ? snprintf(old, sizeof(old), "%s.old", binary) : -1;
+
+  if (old_len < 0 || (size_t)old_len >= sizeof(old)) {
+    LOG_FATAL("Path of %s is too long", argv[0]);
+    return false;
+  }
+
+  int comparison = compare_file_times(BUILD_SELF_SOURCE, binary);
 
   if (comparison == -2) {
     LOG_FATAL("Could not stat %s: %s", BUILD_SELF_SOURCE, strerror(errno));
@@ -3837,38 +3799,49 @@ static bool rebuild_if_needed(const char *compiler, int argc, char **argv) {
   }
 
   if (comparison <= 0) {
-    LOG_DEBUG("%s is up to date with %s", argv[0], BUILD_SELF_SOURCE);
+    LOG_DEBUG("%s is up to date with %s", binary, BUILD_SELF_SOURCE);
     return true;
   }
 
-  LOG_VERBOSE("%s changed, rebuilding %s", BUILD_SELF_SOURCE, argv[0]);
+  LOG_VERBOSE("%s changed, rebuilding %s", BUILD_SELF_SOURCE, binary);
 
-  const char  *output    = self_rebuild_output(argv[0]);
   BuildOptions options   = {0};
   BuildCommand command   = {0};
   const char  *sources[] = {BUILD_SELF_SOURCE, NULL};
 
-  if (!build_command(&command, compiler, BUILD_C, &options, output, sources)) {
+  remove(old);
+
+  if (rename(binary, old) != 0) {
+    LOG_FATAL("Could not move %s out of the way: %s", binary, strerror(errno));
     return false;
   }
 
-  if (run_command(command.args, false) != 0) {
-    LOG_FATAL("Could not rebuild %s", argv[0]);
+  if (!build_command(&command, compiler, BUILD_C, &options, binary, sources) || run_command(command.args, false) != 0) {
+    remove(binary);
+    rename(old, binary);
+    LOG_FATAL("Could not rebuild %s", binary);
     return false;
   }
 
-  if (compare_file_times(BUILD_SELF_SOURCE, output) > 0 && !copy_file_mtime(BUILD_SELF_SOURCE, output)) {
-    LOG_FATAL("Could not update timestamp for %s: %s", output, strerror(errno));
+  // NOTE: Fails on Windows while the old binary still runs; the next rebuild removes it.
+  remove(old);
+
+  if (compare_file_times(BUILD_SELF_SOURCE, binary) > 0 && !copy_file_mtime(BUILD_SELF_SOURCE, binary)) {
+    LOG_FATAL("Could not update timestamp for %s: %s", binary, strerror(errno));
     return false;
   }
 
-  LOG_VERBOSE("Restarting as %s", output);
+  LOG_VERBOSE("Restarting as %s", binary);
+  argv[0] = binary;
 
-  if (!process_replace_self(output, argc, argv)) {
-    LOG_FATAL("Could not restart %s: %s", output, strerror(errno));
+  int status = process_run(argv);
+
+  if (status < 0) {
+    LOG_FATAL("Could not restart %s: %s", binary, strerror(errno));
+    return false;
   }
 
-  return false;
+  exit(status);
 }
 
 static bool path_is_inside(const char *path) {
@@ -4169,7 +4142,7 @@ int main(int argc, char **argv) {
   BuildOptions options = build_options(&command);
   LOG_TRACE("main(%d, %p)", argc, (void *)argv);
 
-  if (!rebuild_if_needed(options.cc, argc, argv)) {
+  if (!rebuild_if_needed(options.cc, argv)) {
     return BUILD_EXIT_FAILED;
   }
 

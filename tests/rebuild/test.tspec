@@ -1,0 +1,37 @@
+:test a_failed_rebuild_keeps_the_old_binary
+:command prepare
+:blob executable 2
+sh
+:blob args 196
+-c "mkdir -p .side_effects/failed && cp build.c .side_effects/failed/build.c && cc .side_effects/failed/build.c -o .side_effects/failed/build && touch -t 203001010000 .side_effects/failed/build.c"
+:int return 0
+:command rebuild_with_false
+:blob executable 2
+sh
+:blob args 48
+-c "cd .side_effects/failed && ./build -c false"
+:int return 1
+:blob stderr_contains 41
+[BUILD] FATAL   Could not rebuild ./build
+:file 26 .side_effects/failed/build
+:file_missing 30 .side_effects/failed/build.old
+
+
+:test a_stale_binary_rebuilds_itself_and_passes_on_the_exit_code
+:command prepare
+:blob executable 2
+sh
+:blob args 201
+-c "mkdir -p .side_effects/rebuilt && cp build.c .side_effects/rebuilt/build.c && cc .side_effects/rebuilt/build.c -o .side_effects/rebuilt/build && touch -t 203001010000 .side_effects/rebuilt/build.c"
+:int return 0
+:command run_stale
+:blob executable 2
+sh
+:blob args 65
+-c "cd .side_effects/rebuilt && ./build -c cc test -t false -- x"
+:int return 1
+:blob stdout_contains 79
+[BUILD] INFO    + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs build.c -o ./build
+:blob stderr_contains 43
+[BUILD] ERROR   Command failed (1): false x
+:file_missing 31 .side_effects/rebuilt/build.old
