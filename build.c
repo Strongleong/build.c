@@ -183,9 +183,16 @@ static const char *get_env(const char *name) {
 }
 
 // NOTE: No TRACE here: build_log() calls this, so it would recurse.
+// NOTE: A Windows console shows colors only with virtual terminal processing, so this turns it on.
 static bool is_terminal(FILE *stream) {
 #ifdef _WIN32
-  return _isatty(_fileno(stream)) != 0;
+#ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
+#define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
+#endif
+  HANDLE console = (HANDLE)_get_osfhandle(_fileno(stream));
+  DWORD  mode    = 0;
+
+  return GetConsoleMode(console, &mode) && SetConsoleMode(console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 #else
   return isatty(fileno(stream)) != 0;
 #endif

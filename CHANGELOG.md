@@ -30,6 +30,8 @@
   that line did a real build with the default compiler.
 - A value on a bool flag is an error (exit code 2): `--dry-run=no` did a dry
   run.
+- Colors on a Windows console: `build.c` turns on virtual terminal
+  processing, without which the console printed the escape codes as text.
 - On Windows `Could not stat build.c` says why. It printed whatever `errno`
   held.
 

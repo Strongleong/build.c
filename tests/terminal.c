@@ -5,16 +5,30 @@
  * see colored output. The terminal turns "\n" into "\r\n"; the "\r" is dropped.
  * ESC is printed as "^[", like cat -v, so the .tspec stays plain text.
  *
+ * On Windows the pseudo-terminal is a ConPTY (Windows 10 1809 or newer). Its
+ * console draws the output and sends it again, so only the text and the colors
+ * are the same as on POSIX, not every escape sequence.
+ *
  * Usage: terminal <command> [args...]
  */
 
+#ifdef _WIN32
+#define _WIN32_WINNT 0x0A00
+#include <windows.h>
+
+#include <fcntl.h>
+#include <io.h>
+#else
 #define _XOPEN_SOURCE 600
 
 #include <fcntl.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static void print_output(const char *buffer, size_t count) {
   for (size_t i = 0; i < count; i++) {
@@ -28,6 +42,127 @@ static void print_output(const char *buffer, size_t count) {
   fflush(stdout);
 }
 
+#ifdef _WIN32
+// NOTE: Quotes an argument the way the C runtime splits a command line: backslashes are doubled only before a quote.
+static void append_arg(char *line, size_t cap, const char *arg) {
+  size_t len = strlen(line);
+
+  if (len > 0 && len + 1 < cap) {
+    line[len++] = ' ';
+  }
+
+  if (arg[0] != '\0' && strpbrk(arg, " \t\"") == NULL) {
+    snprintf(line + len, cap - len, "%s", arg);
+    return;
+  }
+
+  if (len + 1 < cap) {
+    line[len++] = '"';
+  }
+
+  for (const char *p = arg;; p++) {
+    size_t slashes = 0;
+
+    while (*p == '\\') {
+      slashes++;
+      p++;
+    }
+
+    size_t copies = *p == '"' || *p == '\0' ? slashes * 2 : slashes;
+
+    for (size_t i = 0; i < copies && len + 1 < cap; i++) {
+      line[len++] = '\\';
+    }
+
+    if (*p == '\0') {
+      break;
+    }
+
+    if (*p == '"' && len + 1 < cap) {
+      line[len++] = '\\';
+    }
+
+    if (len + 1 < cap) {
+      line[len++] = *p;
+    }
+  }
+
+  if (len + 1 < cap) {
+    line[len++] = '"';
+  }
+
+  line[len] = '\0';
+}
+
+static DWORD WINAPI read_output(LPVOID pipe) {
+  char  buffer[4096];
+  DWORD count = 0;
+
+  while (ReadFile((HANDLE)pipe, buffer, sizeof(buffer), &count, NULL) && count > 0) {
+    print_output(buffer, count);
+  }
+
+  return 0;
+}
+
+int main(int argc, char **argv) {
+  if (argc < 2) {
+    fprintf(stderr, "Usage: %s <command> [args...]\n", argv[0]);
+    return 2;
+  }
+
+  _setmode(_fileno(stdout), _O_BINARY);
+
+  static char line[32768];
+
+  for (int i = 1; i < argc; i++) {
+    append_arg(line, sizeof(line), argv[i]);
+  }
+
+  HANDLE input_read = NULL, input_write = NULL, output_read = NULL, output_write = NULL;
+  HPCON  console    = NULL;
+
+  // NOTE: Wide enough that no line wraps: a wrapped line comes back with cursor moves in it.
+  COORD size = {512, 64};
+
+  if (!CreatePipe(&input_read, &input_write, NULL, 0) || !CreatePipe(&output_read, &output_write, NULL, 0) ||
+      FAILED(CreatePseudoConsole(size, input_read, output_write, 0, &console))) {
+    fprintf(stderr, "Could not create a pseudo console (error %lu)\n", GetLastError());
+    return 2;
+  }
+
+  // NOTE: The console keeps its own copies of these.
+  CloseHandle(input_read);
+  CloseHandle(output_write);
+
+  SIZE_T attributes_size = 0;
+  InitializeProcThreadAttributeList(NULL, 1, 0, &attributes_size);
+
+  STARTUPINFOEXA startup = {0};
+  startup.StartupInfo.cb = sizeof(startup);
+  startup.lpAttributeList = malloc(attributes_size);
+
+  PROCESS_INFORMATION process = {0};
+
+  if (startup.lpAttributeList == NULL ||
+      !InitializeProcThreadAttributeList(startup.lpAttributeList, 1, 0, &attributes_size) ||
+      !UpdateProcThreadAttribute(startup.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, console, sizeof(console), NULL, NULL) ||
+      !CreateProcessA(NULL, line, NULL, NULL, FALSE, EXTENDED_STARTUPINFO_PRESENT, NULL, NULL, &startup.StartupInfo, &process)) {
+    fprintf(stderr, "Could not run %s (error %lu)\n", argv[1], GetLastError());
+    return 127;
+  }
+
+  // NOTE: The console only ends the output once it is closed, and it may not close while nobody reads the output.
+  HANDLE reader = CreateThread(NULL, 0, read_output, output_read, 0, NULL);
+  DWORD  status = 0;
+
+  WaitForSingleObject(process.hProcess, INFINITE);
+  GetExitCodeProcess(process.hProcess, &status);
+  ClosePseudoConsole(console);
+  WaitForSingleObject(reader, INFINITE);
+  return (int)status;
+}
+#else
 int main(int argc, char **argv) {
   if (argc < 2) {
     fprintf(stderr, "Usage: %s <command> [args...]\n", argv[0]);
@@ -79,3 +214,4 @@ int main(int argc, char **argv) {
   waitpid(pid, &status, 0);
   return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
 }
+#endif
