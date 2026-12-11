@@ -215,6 +215,28 @@ CC=mycc .side_effects/build -r -c gcc -o .side_effects/out
 :blob stdout_contains 14
 + gcc -std=c99
 
+:test a_batch_may_end_with_an_inline_value
+:command compile
+:blob executable 2
+cc
+:blob args 53
+-std=c99 -Wall -Wextra build.c -o .side_effects/build
+:blob args@windows 57
+-std=c99 -Wall -Wextra build.c -o .side_effects/build.exe
+:int return 0
+:command dry_run
+:blob executable 19
+.side_effects/build
+:blob args 28
+-rc=gcc -o .side_effects/out
+:int return 0
+:text stdout_contains 58
+[BUILD] INFO    Would create directory: .side_effects/out
+
+
+:blob stdout_contains 14
++ gcc -std=c99
+
 :test cc_is_the_default_without_env
 :command compile
 :blob executable 2

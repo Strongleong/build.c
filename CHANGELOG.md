@@ -26,6 +26,10 @@
 - `bootstrap` writes the same CI as build.c's own: the Windows jobs build
   strum and run the tests too, and strum is v1.4.0. A test checks that the
   two stay the same.
+- `-rc=gcc` is `-r -c gcc`. A batch of short flags with `=` was skipped, so
+  that line did a real build with the default compiler.
+- A value on a bool flag is an error (exit code 2): `--dry-run=no` did a dry
+  run.
 - On Windows `Could not stat build.c` says why. It printed whatever `errno`
   held.
 

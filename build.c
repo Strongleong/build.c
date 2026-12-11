@@ -233,7 +233,7 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
 
 // end of logging
 
-// start of optly.h v3.2.1 (https://github.com/strongleong/optly), only the parts build.c uses
+// start of optly.h v3.2.2 (https://github.com/strongleong/optly), only the parts build.c uses
 #define OPTLY_MAX_POSITIONALS    64
 #define OPTLY_FLAG_BUFFER_LENGTH 256
 #define OPTLY_HELP_SHORT_FLAG    'h'
@@ -298,15 +298,16 @@ struct OptlyCommand {
 #define OPTLY_NULL_POSITIONAL {.name = NULL}
 
 // NOTE: Forcing designated initializer for automatically zero-initializing missing fields
-#define optly_flag(name, ...)        \
-  (OptlyFlag) {                      \
-    .fullname = (name), __VA_ARGS__, \
-    .present  = false                \
+// NOTE: The name is part of the "...": ISO C99 needs at least one argument there.
+#define optly_flag(...)         \
+  (OptlyFlag) {                 \
+    .fullname = __VA_ARGS__,    \
+    .present  = false           \
   }
 
-#define optly_command(namme, ...) \
-  (OptlyCommand) {                \
-    .name = (namme), __VA_ARGS__  \
+#define optly_command(...) \
+  (OptlyCommand) {         \
+    .name = __VA_ARGS__    \
   }
 
 #define optly_flags(...)         \
@@ -318,22 +319,22 @@ struct OptlyCommand {
     __VA_ARGS__, OPTLY_NULL_COMMAND \
   }
 
-#define optly_positional(namme, ...) \
-  (OptlyPositional) {                \
-    .name = (namme), __VA_ARGS__     \
+#define optly_positional(...) \
+  (OptlyPositional) {         \
+    .name = __VA_ARGS__       \
   }
 #define optly_positionals(...)         \
   (OptlyPositional[]) {                \
     __VA_ARGS__, OPTLY_NULL_POSITIONAL \
   }
 
-#define optly_flag_bool(name, ...)   optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_BOOL)
-#define optly_flag_string(name, ...) optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_STRING)
-#define optly_flag_enum(name, ...)   optly_flag(name, __VA_ARGS__, .type = OPTLY_TYPE_ENUM)
+#define optly_flag_bool(...)   optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_BOOL)
+#define optly_flag_string(...) optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_STRING)
+#define optly_flag_enum(...)   optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_ENUM)
 
-#define optly_enum_values(default, ...) \
-  .value.as_enum = (char *[]) {         \
-    default, __VA_ARGS__, NULL          \
+#define optly_enum_values(...)  \
+  .value.as_enum = (char *[]) { \
+    __VA_ARGS__, NULL           \
   }
 
 static inline bool optly_is_flag_null(const OptlyFlag *flag) {
@@ -623,6 +624,12 @@ static void optly_flag_set_value(OptlyFlag *flag, char *value, size_t *errors) {
     return;
   }
 
+  if (flag->type == OPTLY_TYPE_BOOL && value) {
+    OPTLY_LOG(ERROR, "Flag --%s takes no value, got '%s'", flag->fullname, value);
+    (*errors)++;
+    return;
+  }
+
   if (flag->type == OPTLY_TYPE_ENUM) {
     char **v = flag->value.as_enum + 1;
 
@@ -650,12 +657,10 @@ static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyComman
   char **argv = *argv_ptr;
   int    argc = *argc_ptr;
   char  *arg  = *argv;
+  char  *eq   = strchr(arg, '=');
+  char  *end  = eq ? eq : arg + strlen(arg);
 
-  if (strchr(arg, '=') != NULL) {
-    return;
-  }
-
-  for (char *c = &arg[1]; *c; c++) {
+  for (char *c = &arg[1]; c < end; c++) {
     char sarg[3];
     snprintf(sarg, sizeof(sarg), "-%c", *c);
 
@@ -668,8 +673,13 @@ static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyComman
       continue;
     }
 
+    if (c + 1 == end && eq) {
+      optly_flag_set_value(flag, eq + 1, errors);
+      break;
+    }
+
     if (flag->type != OPTLY_TYPE_BOOL) {
-      if (c[1] != '\0') {
+      if (c + 1 != end) {
         OPTLY_LOG(ERROR, "Cannot batch non-boolean flag %s in %s", sarg, arg);
         (*errors)++;
         continue;
@@ -814,7 +824,7 @@ static void optly_push_positional(OptlyCommand *cmd, char *value) {
   OptlyPositional *last_p         = &cmd->positionals[pos_count - 1];
   last_p->values[last_p->count++] = value;
 
-  for (size_t i = pos_count - 1; i > 1; i--) {
+  for (size_t i = pos_count - 1; i > 0; i--) {
     OptlyPositional *p      = &cmd->positionals[i];
     OptlyPositional *p_prev = &cmd->positionals[i - 1];
 
