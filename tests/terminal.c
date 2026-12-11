@@ -6,8 +6,11 @@
  * ESC is printed as "^[", like cat -v, so the .tspec stays plain text.
  *
  * On Windows the pseudo-terminal is a ConPTY (Windows 10 1809 or newer). Its
- * console draws the output and sends it again, so only the text and the colors
- * are the same as on POSIX, not every escape sequence.
+ * console draws the output and sends it again with escape sequences of its own
+ * anywhere, even inside a word, and with cursor moves for spaces. So only the
+ * text is printed there: escape sequences are dropped and a cursor move right
+ * becomes spaces. If the console did not take the escape sequences of the
+ * command, they show up in the text as plain characters.
  *
  * Usage: terminal <command> [args...]
  */
@@ -30,19 +33,50 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void print_output(const char *buffer, size_t count) {
+#ifdef _WIN32
+static void print_text(const char *buffer, size_t count) {
+  // NOTE: A sequence may be split between two reads, so the state lives across calls.
+  static enum { TEXT, ESCAPE, CSI, OSC, OSC_ESCAPE } state = TEXT;
+  static unsigned number = 0;
+
   for (size_t i = 0; i < count; i++) {
-    if (buffer[i] == '\x1b') {
-      fputs("^[", stdout);
-    } else if (buffer[i] != '\r') {
-      putchar(buffer[i]);
+    unsigned char c = (unsigned char)buffer[i];
+
+    switch (state) {
+      case TEXT:
+        if (c == '\x1b') {
+          state = ESCAPE;
+        } else if (c != '\r') {
+          putchar(c);
+        }
+        break;
+      case ESCAPE:
+        state  = c == '[' ? CSI : c == ']' ? OSC : TEXT;
+        number = 0;
+        break;
+      case CSI:
+        if (c >= '0' && c <= '9') {
+          number = number * 10 + (c - '0');
+        } else if (c >= 0x40 && c <= 0x7e) {
+          for (unsigned n = c == 'C' ? (number == 0 ? 1 : number) : 0; n > 0; n--) {
+            putchar(' ');
+          }
+
+          state = TEXT;
+        }
+        break;
+      case OSC:
+        state = c == '\a' ? TEXT : c == '\x1b' ? OSC_ESCAPE : OSC;
+        break;
+      case OSC_ESCAPE:
+        state = c == '\\' ? TEXT : OSC;
+        break;
     }
   }
 
   fflush(stdout);
 }
 
-#ifdef _WIN32
 // NOTE: Quotes an argument the way the C runtime splits a command line: backslashes are doubled only before a quote.
 static void append_arg(char *line, size_t cap, const char *arg) {
   size_t len = strlen(line);
@@ -99,7 +133,7 @@ static DWORD WINAPI read_output(LPVOID pipe) {
   DWORD count = 0;
 
   while (ReadFile((HANDLE)pipe, buffer, sizeof(buffer), &count, NULL) && count > 0) {
-    print_output(buffer, count);
+    print_text(buffer, count);
   }
 
   return 0;
@@ -169,6 +203,18 @@ int main(int argc, char **argv) {
   return (int)status;
 }
 #else
+static void print_output(const char *buffer, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    if (buffer[i] == '\x1b') {
+      fputs("^[", stdout);
+    } else if (buffer[i] != '\r') {
+      putchar(buffer[i]);
+    }
+  }
+
+  fflush(stdout);
+}
+
 int main(int argc, char **argv) {
   if (argc < 2) {
     fprintf(stderr, "Usage: %s <command> [args...]\n", argv[0]);
