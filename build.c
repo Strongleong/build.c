@@ -230,7 +230,10 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
 #define OPTLY_FLAG_BUFFER_LENGTH 256
 #define OPTLY_MAX_ERRORS         32
 #define OPTLY_HELP_SHORT_FLAG    'h'
-#define OPTLY_LOG(level, ...)    build_log(BUILD_LOG_##level, __VA_ARGS__)
+#define OPTLY_LOG(level, ...)    (optly_quiet ? (void)0 : build_log(BUILD_LOG_##level, __VA_ARGS__))
+
+// NOTE: Set while a binary older than build.c parses the arguments before its rebuild: the rebuilt one reports their errors.
+static bool optly_quiet = false;
 
 typedef enum OptlyFlagType {
   OPTLY_TYPE_BOOL,
@@ -3778,72 +3781,6 @@ static bool release(const BuildOptions *options, const char *bump, const char *v
   return true;
 }
 
-// NOTE: Windows cannot overwrite a running binary but can rename it, so the old one is moved aside for the rebuild.
-static bool rebuild_if_needed(const char *compiler, char **argv) {
-  LOG_TRACE("rebuild_if_needed(\"%s\", %p)", compiler, (void *)argv);
-
-  char binary[BUILD_PATH_MAX];
-  char old[BUILD_PATH_MAX];
-  int  old_len = self_path(binary, sizeof(binary), argv[0]) ? snprintf(old, sizeof(old), "%s.old", binary) : -1;
-
-  if (old_len < 0 || (size_t)old_len >= sizeof(old)) {
-    LOG_FATAL("Path of %s is too long", argv[0]);
-    return false;
-  }
-
-  int comparison = compare_file_times(BUILD_SELF_SOURCE, binary);
-
-  if (comparison == -2) {
-    LOG_FATAL("Could not stat %s: %s", BUILD_SELF_SOURCE, strerror(errno));
-    return false;
-  }
-
-  if (comparison <= 0) {
-    LOG_DEBUG("%s is up to date with %s", binary, BUILD_SELF_SOURCE);
-    return true;
-  }
-
-  LOG_VERBOSE("%s changed, rebuilding %s", BUILD_SELF_SOURCE, binary);
-
-  BuildOptions options   = {0};
-  BuildCommand command   = {0};
-  const char  *sources[] = {BUILD_SELF_SOURCE, NULL};
-
-  remove(old);
-
-  if (rename(binary, old) != 0) {
-    LOG_FATAL("Could not move %s out of the way: %s", binary, strerror(errno));
-    return false;
-  }
-
-  if (!build_command(&command, compiler, BUILD_C, &options, binary, sources) || run_command(command.args, false) != 0) {
-    remove(binary);
-    rename(old, binary);
-    LOG_FATAL("Could not rebuild %s", binary);
-    return false;
-  }
-
-  // NOTE: Fails on Windows while the old binary still runs; the next rebuild removes it.
-  remove(old);
-
-  if (compare_file_times(BUILD_SELF_SOURCE, binary) > 0 && !copy_file_mtime(BUILD_SELF_SOURCE, binary)) {
-    LOG_FATAL("Could not update timestamp for %s: %s", binary, strerror(errno));
-    return false;
-  }
-
-  LOG_VERBOSE("Restarting as %s", binary);
-  argv[0] = binary;
-
-  int status = process_run(argv);
-
-  if (status < 0) {
-    LOG_FATAL("Could not restart %s: %s", binary, strerror(errno));
-    return false;
-  }
-
-  exit(status);
-}
-
 static bool path_is_inside(const char *path) {
   LOG_TRACE("path_is_inside(\"%s\")", path);
 
@@ -3987,6 +3924,78 @@ static BuildOptions build_options(OptlyCommand *command) {
   }
 
   return options;
+}
+
+// NOTE: Runs before the arguments are checked, since a binary older than build.c may not know a flag or command added to it.
+// NOTE: Windows cannot overwrite a running binary but can rename it, so the old one is moved aside for the rebuild.
+static bool rebuild_if_needed(OptlyCommand *cli, int argc, char **argv) {
+  LOG_TRACE("rebuild_if_needed(%p, %d, %p)", (void *)cli, argc, (void *)argv);
+
+  char binary[BUILD_PATH_MAX];
+  char old[BUILD_PATH_MAX];
+  int  old_len = self_path(binary, sizeof(binary), argv[0]) ? snprintf(old, sizeof(old), "%s.old", binary) : -1;
+
+  if (old_len < 0 || (size_t)old_len >= sizeof(old)) {
+    LOG_FATAL("Path of %s is too long", argv[0]);
+    return false;
+  }
+
+  int comparison = compare_file_times(BUILD_SELF_SOURCE, binary);
+
+  if (comparison == -2) {
+    LOG_FATAL("Could not stat %s: %s", BUILD_SELF_SOURCE, strerror(errno));
+    return false;
+  }
+
+  if (comparison <= 0) {
+    return true;
+  }
+
+  // NOTE: Only for the compiler and the log options.
+  optly_quiet = true;
+  optly_parse_args(argc, argv, cli);
+  optly_quiet = false;
+
+  const char  *compiler  = build_options(cli).cc;
+  BuildOptions options   = {0};
+  BuildCommand command   = {0};
+  const char  *sources[] = {BUILD_SELF_SOURCE, NULL};
+
+  LOG_VERBOSE("%s changed, rebuilding %s", BUILD_SELF_SOURCE, binary);
+
+  remove(old);
+
+  if (rename(binary, old) != 0) {
+    LOG_FATAL("Could not move %s out of the way: %s", binary, strerror(errno));
+    return false;
+  }
+
+  if (!build_command(&command, compiler, BUILD_C, &options, binary, sources) || run_command(command.args, false) != 0) {
+    remove(binary);
+    rename(old, binary);
+    LOG_FATAL("Could not rebuild %s", binary);
+    return false;
+  }
+
+  // NOTE: Fails on Windows while the old binary still runs; the next rebuild removes it.
+  remove(old);
+
+  if (compare_file_times(BUILD_SELF_SOURCE, binary) > 0 && !copy_file_mtime(BUILD_SELF_SOURCE, binary)) {
+    LOG_FATAL("Could not update timestamp for %s: %s", binary, strerror(errno));
+    return false;
+  }
+
+  LOG_VERBOSE("Restarting as %s", binary);
+  argv[0] = binary;
+
+  int status = process_run(argv);
+
+  if (status < 0) {
+    LOG_FATAL("Could not restart %s: %s", binary, strerror(errno));
+    return false;
+  }
+
+  exit(status);
 }
 
 static BuildExit build_exit(bool ok) {
@@ -4133,6 +4142,10 @@ int main(int argc, char **argv) {
       "  3  nothing to build",
   );
 
+  if (!rebuild_if_needed(&command, argc, argv)) {
+    return BUILD_EXIT_FAILED;
+  }
+
   OptlyErrors errors = optly_parse_args(argc, argv, &command);
 
   if (errors.count > 0) {
@@ -4141,10 +4154,6 @@ int main(int argc, char **argv) {
 
   BuildOptions options = build_options(&command);
   LOG_TRACE("main(%d, %p)", argc, (void *)argv);
-
-  if (!rebuild_if_needed(options.cc, argv)) {
-    return BUILD_EXIT_FAILED;
-  }
 
   if (optly_flag_value_bool(&command, "help")) {
     print_help(&command);

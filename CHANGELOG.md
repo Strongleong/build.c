@@ -9,6 +9,9 @@
   foreground and passes on its exit code. It was `build.new.exe` started with
   `_execvp`, which hands the shell back at once and loses the exit code, and
   it was rebuilt on every run. `bootstrap` adds both names to `.gitignore`.
+- A `./build` older than `build.c` rebuilds before it checks its arguments,
+  so it takes a flag or a command just added to `build.c`. It said
+  `Unknown command` until a plain `./build` rebuilt it.
 
 ## v2.1.1
 

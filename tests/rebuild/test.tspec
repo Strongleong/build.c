@@ -35,3 +35,37 @@ sh
 :blob stderr_contains 43
 [BUILD] ERROR   Command failed (1): false x
 :file_missing 31 .side_effects/rebuilt/build.old
+
+
+:test a_stale_binary_takes_a_command_added_to_build_c
+:command prepare
+:blob executable 2
+sh
+:blob args 253
+-c "mkdir -p .side_effects/added && sed s/coffee/latte/g build.c > .side_effects/added/build.c && cc .side_effects/added/build.c -o .side_effects/added/build && cp build.c .side_effects/added/build.c && touch -t 203001010000 .side_effects/added/build.c"
+:int return 0
+:command run_stale
+:blob executable 2
+sh
+:blob args 54
+-c "cd .side_effects/added && ./build -s -c cc coffee"
+:int return 0
+:blob stdout 269
+         {
+      {   }
+       }_{ __{
+    .-{   }   }-.
+   (   }     {   )
+   |`-.._____..-'|
+   |             ;--.
+   |            (__  \
+   |             | )  )
+   |             |/  /
+   |             /  /
+   |            (  /
+    \             y'
+     `-.._____..-'
+
+:blob stderr 0
+
+:file_missing 29 .side_effects/added/build.old
