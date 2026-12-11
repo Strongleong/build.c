@@ -138,9 +138,15 @@ int main(int argc, char **argv) {
   SIZE_T attributes_size = 0;
   InitializeProcThreadAttributeList(NULL, 1, 0, &attributes_size);
 
+  // NOTE: Without STARTF_USESTDHANDLES the command gets this program's standard handles (pipes under a test runner)
+  // instead of the pseudo console. Invalid ones make it open the pseudo console, as Vim's terminal does.
   STARTUPINFOEXA startup = {0};
-  startup.StartupInfo.cb = sizeof(startup);
-  startup.lpAttributeList = malloc(attributes_size);
+  startup.StartupInfo.cb         = sizeof(startup);
+  startup.StartupInfo.dwFlags    = STARTF_USESTDHANDLES;
+  startup.StartupInfo.hStdInput  = INVALID_HANDLE_VALUE;
+  startup.StartupInfo.hStdOutput = INVALID_HANDLE_VALUE;
+  startup.StartupInfo.hStdError  = INVALID_HANDLE_VALUE;
+  startup.lpAttributeList        = malloc(attributes_size);
 
   PROCESS_INFORMATION process = {0};
 
