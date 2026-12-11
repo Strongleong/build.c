@@ -23,6 +23,9 @@
   is. `_spawnvp` joins the arguments with spaces, so `-DGREETING="hi"` from a
   flags file lost its quotes and a compiler under `C:\Program Files` was cut
   in two. The `+ ...` line shows the command line the way Windows gets it.
+- `bootstrap` writes the same CI as build.c's own: the Windows jobs build
+  strum and run the tests too, and strum is v1.4.0. A test checks that the
+  two stay the same.
 - On Windows `Could not stat build.c` says why. It printed whatever `errno`
   held.
 

@@ -47,13 +47,13 @@ jobs:
         shell: bash
 
     steps:
-      # NOTE: The test folders link to build.c, and Git for Windows checks links out as plain files unless told not to.
+      # NOTE: Git for Windows checks symlinks out as plain files unless told not to.
       - name: Keep symlinks
         run: git config --global core.symlinks true
 
       - uses: actions/checkout@v6
 
-      # NOTE: The tests call cc, which MinGW does not have. The copy stays next to gcc, which finds its tools from there.
+      # NOTE: Tests may call cc, which MinGW does not have. The copy stays next to gcc, which finds its tools from there.
       - name: Add cc
         run: cp "$(command -v gcc)" "$(dirname "$(command -v gcc)")/cc.exe"
 
@@ -71,7 +71,7 @@ jobs:
       - name: Build project
         run: ./build.exe -c gcc -x g++
 
-      # NOTE: With winsymlinks, ln -s in the clean tests makes real Windows links instead of copies.
+      # NOTE: With winsymlinks, ln -s in tests makes real Windows links instead of copies.
       - name: Test
         env:
           MSYS: winsymlinks:nativestrict
@@ -98,7 +98,7 @@ jobs:
         shell: cmd
         run: build.exe -c cl -x cl
 
-      # NOTE: The tests call cc and c++ with gcc-style flags. Clang takes those and builds with the MSVC headers, runtime
+      # NOTE: Tests may call cc and c++ with gcc-style flags. Clang takes those and builds with the MSVC headers, runtime
       # and linker. It must be the clang that comes with Visual Studio: the MSVC C++ headers refuse an older one, like the
       # one in C:\Program Files\LLVM. The copies stay next to clang, which finds its own headers from there.
       - name: Add cc and c++
