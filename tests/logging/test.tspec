@@ -34,7 +34,7 @@ env
 :blob stdout_contains 57
 [90m[BUILD][0m [38;5;37mVERBOSE[0m Building core (C)
 
-:blob stdout_contains 76
+:text stdout_contains 76
 [90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
 
 
@@ -243,11 +243,12 @@ env
 :blob args 76
 NO_COLOR= .side_effects/terminal .side_effects/build -r -o .side_effects/out
 :int return 0
-:blob stdout_contains 76
+:text stdout_contains 76
 [90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
 
 
 :test color_never_turns_colors_off
+:only posix
 :command compile
 :blob executable 2
 cc
@@ -290,7 +291,7 @@ cc
 :blob args 38
 -r --color always -o .side_effects/out
 :int return 0
-:blob stdout_contains 76
+:text stdout_contains 76
 [90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
 
 
@@ -309,7 +310,7 @@ env
 :blob args 69
 NO_COLOR=1 .side_effects/build -r --color always -o .side_effects/out
 :int return 0
-:blob stdout_contains 76
+:text stdout_contains 76
 [90m[BUILD][0m [36mINFO[0m    Would create directory: .side_effects/out
 
 

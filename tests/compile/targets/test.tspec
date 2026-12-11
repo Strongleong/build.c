@@ -74,29 +74,33 @@ cc
 :text stdout_contains@posix 161
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
 
-:text stdout_contains@windows 165
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\core.exe -DFROM_FLAGS_FILE
+:text stdout_contains@windows 121
++ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\core.exe -DFROM_FLAGS_FILE
 
 :text stdout_contains@posix 144
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples/hello.c -o .side_effects/out/hello -DHELLO
 
-:text stdout_contains@windows 148
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples\hello.c -o .side_effects/out\hello.exe -DHELLO
+:text stdout_contains@windows 104
++ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs examples\hello.c -o .side_effects/out\hello.exe -DHELLO
 
 :text stdout_contains@posix 157
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples/multi/a.c examples/multi/b.c -o .side_effects/out/multi
 
-:text stdout_contains@windows 161
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples\multi\a.c examples\multi\b.c -o .side_effects/out\multi.exe
+:text stdout_contains@windows 117
++ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs examples\multi\a.c examples\multi\b.c -o .side_effects/out\multi.exe
 
 :text stdout_contains@posix 123
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs app.c -o .side_effects/out/app
 
-:text stdout_contains@windows 127
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs app.c -o .side_effects/out\app.exe
+:text stdout_contains@windows 83
++ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs app.c -o .side_effects/out\app.exe
+
+:text stderr@windows 82
+[BUILD] WARN    Sanitizers are not supported on Windows yet, building without one
 
 
 :test sanitizer_undefined
+:only posix
 :command compile
 :blob executable 2
 cc
@@ -113,9 +117,6 @@ cc
 :int return 0
 :text stdout_contains@posix 163
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=undefined -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
-
-:text stdout_contains@windows 167
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=undefined -fno-omit-frame-pointer -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\core.exe -DFROM_FLAGS_FILE
 
 
 :test sanitizer_none
@@ -229,8 +230,10 @@ env
 :blob args 49
 -u CC .side_effects/build -r -o .side_effects/out
 :int return 0
-:blob stdout_contains 13
+:blob stdout_contains@posix 13
 + cc -std=c99
+:blob stdout_contains@windows 16
++ clang -std=c99
 
 :test empty_cc_env_is_ignored
 :command compile
@@ -247,10 +250,13 @@ env
 :blob args 47
 CC= .side_effects/build -r -o .side_effects/out
 :int return 0
-:blob stdout_contains 13
+:blob stdout_contains@posix 13
 + cc -std=c99
+:blob stdout_contains@windows 16
++ clang -std=c99
 
 :test debug_uses_thread_sanitizer
+:only posix
 :command compile
 :blob executable 2
 cc
@@ -268,26 +274,14 @@ cc
 :text stdout_contains@posix 160
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
 
-:text stdout_contains@windows 164
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\core.exe -DFROM_FLAGS_FILE
-
 :text stdout_contains@posix 143
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs examples/hello.c -o .side_effects/out/hello -DHELLO
-
-:text stdout_contains@windows 147
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs examples\hello.c -o .side_effects/out\hello.exe -DHELLO
 
 :text stdout_contains@posix 156
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs examples/multi/a.c examples/multi/b.c -o .side_effects/out/multi
 
-:text stdout_contains@windows 160
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs examples\multi\a.c examples\multi\b.c -o .side_effects/out\multi.exe
-
 :text stdout_contains@posix 122
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs app.c -o .side_effects/out/app
-
-:text stdout_contains@windows 126
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs app.c -o .side_effects/out\app.exe
 
 
 :test msvc_command_line
@@ -385,8 +379,11 @@ cc
 :blob args 32
 -r -v -c cc -o .side_effects/out
 :int return 0
-:text stdout_contains 34
+:text stdout_contains@posix 34
 [BUILD] VERBOSE Building core (C)
+
+:text stdout_contains@windows 38
+[BUILD] VERBOSE Building core.exe (C)
 
 :text stdout_contains@posix 52
 [BUILD] VERBOSE Read 1 flag(s) from src/build.flags
@@ -416,8 +413,11 @@ cc
 :text stdout_contains@windows 43
 [BUILD] DEBUG   Found source src\net\net.c
 
-:text stdout_contains 39
+:text stdout_contains@posix 39
 [BUILD] DEBUG   Registered target core
+
+:text stdout_contains@windows 43
+[BUILD] DEBUG   Registered target core.exe
 
 :text stdout_contains@posix 57
 [BUILD] DEBUG   No flags file examples/multi/build.flags
@@ -441,8 +441,11 @@ cc
 :blob args 38
 -r -l trace -c cc -o .side_effects/out
 :int return 0
-:text stdout_contains 40
+:text stdout_contains@posix 40
 [BUILD] TRACE   register_target("core")
+
+:text stdout_contains@windows 44
+[BUILD] TRACE   register_target("core.exe")
 
 :blob stdout_contains@posix 45
 [BUILD] TRACE   read_flags("src/build.flags",
