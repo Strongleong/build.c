@@ -4,9 +4,17 @@ Crappy self-conained C/C++ build system that I build myself in C99
 
 For better one use [nob.h](https://github.com/tsoding/nob.h) by @Tsoding
 
-[![.github/workflows/ci.yml](https://github.com/Strongleong/build.c/actions/workflows/ci.yml/badge.svg)](https://github.com/Strongleong/build.c/actions/workflows/ci.yml)
+[![CI](https://github.com/Strongleong/build.c/actions/workflows/ci.yml/badge.svg)](https://github.com/Strongleong/build.c/actions/workflows/ci.yml) [![CD](https://github.com/Strongleong/build.c/actions/workflows/cd.yml/badge.svg)](https://github.com/Strongleong/build.c/actions/workflows/cd.yml)
 
-[![.github/workflows/cd.yml](https://github.com/Strongleong/build.c/actions/workflows/cd.yml/badge.svg)](https://github.com/Strongleong/build.c/actions/workflows/cd.yml)
+## Table of Contents
+
+- [How to use](#how-to-use)
+- [How to configure](#how-to-configure)
+- [Your own recipes](#your-own-recipes)
+- [Bootstrap](#bootstrap)
+- [Updating the contents](#updating-the-contents)
+- [Release](#release)
+- [Tests](#tests)
 
 ## How to use
 
@@ -15,6 +23,7 @@ Just copy it to your project and use it.
 ```
 wget https://github.com/Strongleong/build.c/raw/refs/heads/master/build.c
 cc build.c -o build
+./build bootstrap   # skip this if you already have a project
 ./build
 ```
 
@@ -69,14 +78,42 @@ And call it from `main()` with the rest of them. There are more building blocks 
 `build` have `bootstrap` command that auto-creates shit like readme, license and stuff.
 It also creates ci/cd github workflows files and clang-format settings that I particularly like.
 
-```
-./build bootstrap
+```console
+./build bootstrap                        # C program, use the directory name
+./build bootstrap -n mylib -l -g octo    # single-header library, github.com/octo/mylib
 ```
 
-CI builds and runs tests with [strum](https://github.com/Strongleong/strum) on every push.
+In the second example, `-l` (`--stblib`) adds `mylib.h` and a usage example in `src/main.c`.
+The library name goes into C identifiers, so use letters, digits and underscores and don't start with a digit.
+`-g` (`--github`) sets the owner in the README badges. By default it's the owner of the GitHub remote `origin`, then your system user name.
+
+Both templates build and run the same way.
+
+```console
+./build
+./out/core
+./build test
+```
+
+To rename the binary, change `"core"` in the `build_dir()` call in `build.c`.
+The starter [Strum](https://github.com/Strongleong/Strum) test in `tests/hello/test.tspec` compiles
+`src/main.c` with `cc` and checks that it prints `Hello, World!`. Replace it when you change the program.
+
+Bootstrap skips existing files. If you already have a `src/main.c`, it skips the hello test too.
+Use `./build -r bootstrap` to see what it would write.
+
+CI builds and runs tests on pushes and pull requests to `master`.
 CD makes a github release when you push a `vX.Y.Z` tag (or when you start it by hand, then it takes the latest tag).
 
 If you don't like how it scaffolds my general c project template the you can go fuck yourself asshole!
+
+## Updating the contents
+
+Added a section? Run `./build toc`. It updates the list under `## Table of Contents`
+or puts one before the first section. `./build -r toc` leaves the file alone.
+
+Use `##` for sections and `###` for subsections. Headings above the list and inside
+fenced code blocks are ignored. Stick to plain Markdown headings.
 
 ## Release
 
@@ -95,4 +132,5 @@ Stuff from `.gitignore` and `build_release_skip` (top of `build.c`) is left alon
 ## Tests
 
 `./build test` runs `tests/` with [strum](https://github.com/Strongleong/strum) v1.4.0 or newer.
+Pass `./build test -t /path/to/runner` to use another runner.
 On Windows run it from Git Bash with a `cc` on `PATH`, and clone with symlinks on: the test folders link to `build.c` (Developer Mode, then `git config --global core.symlinks true` before cloning).

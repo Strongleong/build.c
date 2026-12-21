@@ -2,6 +2,23 @@
 
 ## Upcoming
 
+### Added
+
+- `bootstrap` writes a Strum test in `tests/hello/test.tspec` when it creates
+  `src/main.c`. The test compiles the program and checks its output.
+  `.gitattributes` keeps Git from changing line endings under `tests/`.
+- The generated README shows how to build, test and run the program.
+  With `--stblib` it also shows how to use the header.
+- `bootstrap` adds a table of contents to the README. Run `./build toc` to
+  update it after editing the headings, or to add one to an existing README.
+
+### Fixed
+
+- `./build` works right after `./build bootstrap`. It used to build
+  `out/core` and then fail because the demo file `app.c` was missing.
+- `bootstrap --stblib` rejects empty names and names starting with a digit
+  before writing an invalid header.
+
 ## v2.2.0
 
 ### Fixed

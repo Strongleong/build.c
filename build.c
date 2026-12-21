@@ -2661,6 +2661,192 @@ static bool write_file(const BuildOptions *options, const char *filename, const 
   return true;
 }
 
+// Markdown headings outside fenced code blocks. Only the list under
+// "## Table of Contents" belongs to us. Leave the rest of the README alone.
+static void readme_toc(Text *out, const char *readme) {
+  LOG_TRACE("readme_toc(%p, %p)", (void *)out, (void *)readme);
+
+  const char *eol   = strstr(readme, "\r\n") ? "\r\n" : "\n";
+  const char *start = NULL;
+  const char *end   = NULL;
+  Text        list  = {0};
+  size_t      skip  = 0;
+  char        fence = 0;
+  size_t      ticks = 0;
+
+  for (const char *line = readme; *line;) {
+    const char *p = line;
+    size_t      n = strcspn(line, "\n");
+
+    line += n + (line[n] == '\n');
+
+    size_t indent = strspn(p, " ");
+
+    if (indent > 3) {
+      continue;
+    }
+
+    p += indent;
+
+    if (*p == '`' || *p == '~') {
+      size_t      count = strspn(p, *p == '`' ? "`" : "~");
+      const char *tail  = p + count + strspn(p + count, " \t\r");
+
+      if (!fence && count >= 3) {
+        fence = *p;
+        ticks = count;
+      } else if (*p == fence && count >= ticks && (*tail == '\n' || !*tail)) {
+        fence = 0;
+      }
+
+      continue;
+    }
+
+    if (fence || !starts_with(p, "##")) {
+      continue;
+    }
+
+    size_t level = strspn(p, "#");
+
+    if (level > 6 || (p[level] != ' ' && p[level] != '\t')) {
+      continue;
+    }
+
+    const char *title = p + level + strspn(p + level, " \t");
+    size_t      len   = strcspn(title, "\r\n");
+
+    while (len && (title[len - 1] == ' ' || title[len - 1] == '\t')) {
+      len--;
+    }
+
+    if (level == 2 && len == strlen("Table of Contents") && starts_with(title, "Table of Contents")) {
+      start = p - indent;
+      end   = line + strspn(line, "\r\n");
+      skip  = list.len; // Earlier headings still count for duplicate anchors.
+
+      while (starts_with(end + strspn(end, " "), "- [")) {
+        const char *next = end + strcspn(end, "\r\n");
+        const char *link = strstr(end, "](#");
+
+        if (!link || link >= next || next[-1] != ')') {
+          break;
+        }
+
+        end = next + (*next == '\r');
+        end += *end == '\n';
+      }
+
+      end += strspn(end, "\r\n");
+      continue;
+    }
+
+    if (!len || len >= BUILD_LINE_MAX) {
+      continue;
+    }
+
+    if (!start) {
+      start = end = p - indent;
+    }
+
+    // Match a whole fragment so "foo-bar" doesn't count as a duplicate of "foo".
+    char   anchor[BUILD_LINE_MAX + 32] = "](#";
+    size_t pos                         = 3;
+
+    for (size_t i = 0; i < len; i++) {
+      char c = title[i];
+
+      if (c == ' ') {
+        anchor[pos++] = '-';
+      } else if (is_word_char(c) || c == '-' || (unsigned char)c >= 128) {
+        anchor[pos++] = c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c;
+      }
+    }
+
+    strcpy(anchor + pos, ")");
+
+    for (size_t i = 1; list.len && strstr(list.data, anchor); i++) {
+      snprintf(anchor + pos, sizeof(anchor) - pos, "-%zu)", i);
+    }
+
+    text_printf(&list, "%*s- [%.*s%s%s", (int)(level - 2) * 2, "", (int)len, title, anchor, eol);
+  }
+
+  if (start) {
+    text_printf(out, "%.*s## Table of Contents%s%s", (int)(start - readme), readme, eol, eol);
+
+    if (list.len > skip) {
+      text_printf(out, "%s%s", list.data + skip, eol);
+    }
+
+    text_printf(out, "%s", end);
+  } else {
+    text_printf(out, "%s", readme);
+  }
+
+  free(list.data);
+}
+
+static bool write_readme(const BuildOptions *options, const char *readme) {
+  LOG_TRACE("write_readme(%p, %p)", (void *)options, (void *)readme);
+
+  Text doc = {0};
+  readme_toc(&doc, readme);
+
+  bool ok = write_file(options, "README.md", doc.data);
+  free(doc.data);
+  return ok;
+}
+
+static bool update_toc(const BuildOptions *options) {
+  LOG_TRACE("update_toc(%p)", (void *)options);
+
+  FILE *file = fopen("README.md", "rb");
+
+  if (!file) {
+    LOG_ERROR("Could not open README.md: %s", strerror(errno));
+    return false;
+  }
+
+  Text in = {0}, out = {0};
+  char buf[BUILD_LINE_MAX];
+
+  for (size_t n = fread(buf, 1, sizeof(buf), file); n; n = fread(buf, 1, sizeof(buf), file)) {
+    if (memchr(buf, 0, n)) {
+      LOG_ERROR("README.md contains NUL bytes");
+      fclose(file);
+      free(in.data);
+      return false;
+    }
+
+    text_printf(&in, "%.*s", (int)n, buf);
+  }
+
+  bool ok = !ferror(file);
+  fclose(file);
+
+  if (!ok) {
+    LOG_ERROR("Could not read README.md");
+  } else if (in.len) {
+    readme_toc(&out, in.data);
+
+    if (strcmp(in.data, out.data) == 0) {
+      LOG_INFO("README.md is up to date");
+    } else if (options->dry_run) {
+      LOG_INFO("Would update README.md");
+    } else {
+      ok = save_file("README.md", out.data, out.len);
+
+      if (ok) {
+        LOG_INFO("Updated README.md");
+      }
+    }
+  }
+
+  free(in.data);
+  free(out.data);
+  return ok;
+}
+
 static bool bootstrap(const BuildOptions *options, const char *proj_name, const char *github, bool is_stb) {
   LOG_TRACE("bootstrap(%p, \"%s\", \"%s\", %s)", (void *)options, LOG_STR(proj_name), LOG_STR(github), is_stb ? "true" : "false");
 
@@ -2720,17 +2906,55 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
   static const char readme[] =
     "# %s\n"
     "\n"
-    "[![.github/workflows/ci.yml](https://github.com/%s/%s/actions/workflows/ci.yml/badge.svg)](https://github.com/%s/%s/actions/workflows/ci.yml)\n"
+    "[![CI](https://github.com/%s/%s/actions/workflows/ci.yml/badge.svg)](https://github.com/%s/%s/actions/workflows/ci.yml) "
+    "[![CD](https://github.com/%s/%s/actions/workflows/cd.yml/badge.svg)](https://github.com/%s/%s/actions/workflows/cd.yml)\n"
     "\n"
-    "[![.github/workflows/cd.yml](https://github.com/%s/%s/actions/workflows/cd.yml/badge.svg)](https://github.com/%s/%s/actions/workflows/cd.yml)\n"
+    "%s"
+    "## Building\n"
     "\n"
-    "## How to build\n"
+    "Compile [build.c](https://github.com/Strongleong/build.c) once. Run `./build` after that.\n"
     "\n"
     "```console\n"
     "cc -o build build.c\n"
     "./build\n"
-    "./build --help\n"
-    "```\n";
+    "./out/core\n"
+    "```\n"
+    "\n"
+    "## Tests\n"
+    "\n"
+    "`./build test` runs the `.tspec` suite with [Strum](https://github.com/Strongleong/Strum) from `PATH`.\n"
+    "To use another runner, pass `./build test --tspec-runner /path/to/runner` (or `-t`).\n"
+    "\n"
+    "## License\n"
+    "\n"
+    "MIT or public domain. See [LICENSE](LICENSE).\n";
+
+  static const char usage_lib[] =
+    "## Usage\n"
+    "\n"
+    "[stb](https://github.com/nothings/stb)-style single header. Copy [%s](%s) and define\n"
+    "`%s_IMPLEMENTATION` before including it in one translation unit.\n"
+    "\n";
+
+  static const char test[] =
+    ":version 2\n"
+    "\n"
+    ":test hello_world\n"
+    ":command compile\n"
+    ":blob executable 2\n"
+    "cc\n"
+    ":blob args 56\n"
+    "-std=c99 -I../.. ../../src/main.c -o .side_effects/hello\n"
+    ":blob args@windows 60\n"
+    "-std=c99 -I../.. ../../src/main.c -o .side_effects/hello.exe\n"
+    ":int return 0\n"
+    ":command run\n"
+    ":blob executable 19\n"
+    ".side_effects/hello\n"
+    ":int return 0\n"
+    ":text stdout 14\n"
+    "Hello, World!\n"
+    "\n";
 
   static const char changelog[] =
     "# Changelog\n"
@@ -3012,6 +3236,10 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "  return 0;\n"
     "}\n";
 
+  static const char gitattributes[] =
+    "# Keep byte counts in .tspec files and their fixtures intact on checkout.\n"
+    "tests/** -text\n";
+
   static const char gitignore[] =
     "/out\n"
     "/build\n"
@@ -3077,7 +3305,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
   char   license_text[sizeof(license) + BUILD_NAME_MAX];
   char   main_text[sizeof(main_lib) + 3 * BUILD_NAME_MAX];
   char   clangd_text[sizeof(clangd) + sizeof(clangd_lib) + 2 * BUILD_NAME_MAX];
-  char   readme_text[sizeof(readme) + 9 * BUILD_NAME_MAX];
+  char   usage[sizeof(usage_lib) + 3 * BUILD_NAME_MAX] = "";
+  char   readme_text[sizeof(readme) + 9 * BUILD_NAME_MAX + sizeof(usage)];
   char   lib_path[BUILD_NAME_MAX + 2];
   char   lib_text[sizeof(lib_h) + 32 * BUILD_NAME_MAX + sizeof(license_text) + 4];
   size_t lib_len        = 0;
@@ -3091,7 +3320,7 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     return false;
   }
 
-  if (is_stb && proj_name[strspn(proj_name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")] != '\0') {
+  if (is_stb && (proj_name[0] == '\0' || is_digit(proj_name[0]) || proj_name[strspn(proj_name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")] != '\0')) {
     LOG_ERROR("Library name must be a valid C identifier: %s", proj_name);
     return false;
   }
@@ -3121,7 +3350,6 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
 
   strftime(year, sizeof(year), "%Y", localtime(&now));
   snprintf(license_text, sizeof(license_text), license, year, user);
-  snprintf(readme_text, sizeof(readme_text), readme, proj_name, github, proj_name, github, proj_name, github, proj_name, github, proj_name);
   snprintf(main_text, sizeof(main_text), "%s", main);
   snprintf(clangd_text, sizeof(clangd_text), "%s", clangd);
 
@@ -3142,8 +3370,11 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     snprintf(lib_path, sizeof(lib_path), "%s.h", proj_name);
     snprintf(lib_text + lib_len, sizeof(lib_text) - lib_len, "%s*/\n", license_text);
     snprintf(main_text, sizeof(main_text), main_lib, upper, proj_name, proj_name);
+    snprintf(usage, sizeof(usage), usage_lib, lib_path, lib_path, upper);
     snprintf(clangd_text + strlen(clangd_text), sizeof(clangd_text) - strlen(clangd_text), clangd_lib, proj_name, upper);
   }
+
+  snprintf(readme_text, sizeof(readme_text), readme, proj_name, github, proj_name, github, proj_name, github, proj_name, github, proj_name, usage);
 
   for (const char *p = license; !starts_with(p, "Copyright"); p++) {
     if (*p == '\n') {
@@ -3169,18 +3400,26 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     LOG_INFO("Same copyright line is in %s:%zu", lib_path, lib_h_lines + copyright_line);
   }
 
+  // Only test for "Hello, World!" when we supply src/main.c.
+  if (!is_fs("src/main.c", FS_FILE)) {
+    if (!ensure_dir(options, "tests") || !ensure_dir(options, "tests/hello") || !write_file(options, "tests/hello/test.tspec", test)) {
+      return false;
+    }
+  }
+
   return ensure_dir(options, "src") &&
          ensure_dir(options, ".github") &&
          ensure_dir(options, ".github/workflows") &&
 
          write_file(options, "LICENSE", license_text) &&
-         write_file(options, "README.md", readme_text) &&
+         write_readme(options, readme_text) &&
          write_file(options, "src/main.c", main_text) &&
          (!is_stb || write_file(options, lib_path, lib_text)) &&
          write_file(options, ".github/workflows/ci.yml", ci) &&
          write_file(options, ".github/workflows/cd.yml", cd) &&
          write_file(options, ".clang-format", clang_format) &&
          write_file(options, ".clangd", clangd_text) &&
+         write_file(options, ".gitattributes", gitattributes) &&
          write_file(options, ".gitignore", gitignore) &&
          write_file(options, "CHANGELOG.md", changelog);
 }
@@ -3922,11 +4161,11 @@ int main(int argc, char **argv) {
       ),
       optly_command(
         "bootstrap",
-        .description = "Bootstrap empty fresh project",
+        .description = "Create a C project with a starter test and GitHub workflows",
         .flags       = optly_flags(
           optly_flag_string("name", 'n', "Name of your project (default: the folder name)", .value.as_string = NULL),
           optly_flag_string("github", 'g', "GitHub user for the README badges (default: owner of git remote 'origin', then your system user name)", .value.as_string = NULL),
-          optly_flag_bool("stblib", 'l', "If your project is STB-style library add this to generate basic lib.h template and .clangd settings for it")
+          optly_flag_bool("stblib", 'l', "Generate a single-header library and an example that uses it")
         )
       ),
       optly_command(
@@ -3944,6 +4183,7 @@ int main(int argc, char **argv) {
                       "  git tag vX.Y.Z\n"
                       "  git push origin master --tags"
       ),
+      optly_command("toc", "Update the table of contents in README.md"),
       optly_command("clean", "Remove the build output (--outdir) and compile_commands.json"),
       optly_command("coffee", "Brew some coffee")
 
@@ -4003,6 +4243,10 @@ int main(int argc, char **argv) {
       return build_exit(release(&options, bump, version, optly_flag_value_bool(subcommand, "force")));
     }
 
+    if (optly_is_command(subcommand, "toc")) {
+      return build_exit(update_toc(&options));
+    }
+
     if (optly_is_command(subcommand, "clean")) {
       return build_exit(clean(&options));
     }
@@ -4040,7 +4284,9 @@ int main(int argc, char **argv) {
   ok &= build_children(&options, "examples");
 
   // One file to one executable with the same base name: ./app.c -> ./out/app
-  ok &= build_file(&options, "app.c");
+  if (is_fs("app.c", FS_FILE)) {
+    ok &= build_file(&options, "app.c");
+  }
 
   if (ok) {
     /* CHANGEME: add project-specific steps after a successful build. */

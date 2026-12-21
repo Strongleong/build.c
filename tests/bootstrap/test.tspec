@@ -18,7 +18,10 @@ cc
 :text stdout_contains 58
 ' (your system user name), fix LICENSE:5 if that is wrong
 
-:text stdout_contains 590
+:text stdout_contains 796
+[BUILD] INFO    Would create directory: tests
+[BUILD] INFO    Would create directory: tests/hello
+[BUILD] INFO    Would create file: tests/hello/test.tspec
 [BUILD] INFO    Would create directory: src
 [BUILD] INFO    Would create directory: .github
 [BUILD] INFO    Would create directory: .github/workflows
@@ -29,6 +32,7 @@ cc
 [BUILD] INFO    Would create file: .github/workflows/cd.yml
 [BUILD] INFO    Would create file: .clang-format
 [BUILD] INFO    Would create file: .clangd
+[BUILD] INFO    Would create file: .gitattributes
 [BUILD] INFO    Would create file: .gitignore
 [BUILD] INFO    Would create file: CHANGELOG.md
 
@@ -56,7 +60,10 @@ cc
 :text stdout_contains 53
 [BUILD] INFO    Same copyright line is in mylib.h:50
 
-:text stdout_contains 633
+:text stdout_contains 839
+[BUILD] INFO    Would create directory: tests
+[BUILD] INFO    Would create directory: tests/hello
+[BUILD] INFO    Would create file: tests/hello/test.tspec
 [BUILD] INFO    Would create directory: src
 [BUILD] INFO    Would create directory: .github
 [BUILD] INFO    Would create directory: .github/workflows
@@ -68,6 +75,7 @@ cc
 [BUILD] INFO    Would create file: .github/workflows/cd.yml
 [BUILD] INFO    Would create file: .clang-format
 [BUILD] INFO    Would create file: .clangd
+[BUILD] INFO    Would create file: .gitattributes
 [BUILD] INFO    Would create file: .gitignore
 [BUILD] INFO    Would create file: CHANGELOG.md
 
@@ -131,20 +139,16 @@ sh
 :text stdout_contains 96
 [BUILD] INFO    Project name is 'noname' (the folder name), pass --name <name> if that is wrong
 
-:file_contains 30 .side_effects/noname/README.md 395
+:command readme
+:blob executable 3
+cat
+:blob args 30
+.side_effects/noname/README.md
+:int return 0
+:text stdout_contains 274
 # noname
 
-[![.github/workflows/ci.yml](https://github.com/octo/noname/actions/workflows/ci.yml/badge.svg)](https://github.com/octo/noname/actions/workflows/ci.yml)
-
-[![.github/workflows/cd.yml](https://github.com/octo/noname/actions/workflows/cd.yml/badge.svg)](https://github.com/octo/noname/actions/workflows/cd.yml)
-
-## How to build
-
-```console
-cc -o build build.c
-./build
-./build --help
-```
+[![CI](https://github.com/octo/noname/actions/workflows/ci.yml/badge.svg)](https://github.com/octo/noname/actions/workflows/ci.yml) [![CD](https://github.com/octo/noname/actions/workflows/cd.yml/badge.svg)](https://github.com/octo/noname/actions/workflows/cd.yml)
 
 
 :test name_must_be_short
@@ -183,6 +187,15 @@ cc
 :int return 1
 :text stderr 66
 [BUILD] ERROR   Library name must be a valid C identifier: my-lib
+
+:command leading_digit
+:blob executable 19
+.side_effects/build
+:blob args 23
+-r bootstrap -n 2bad -l
+:int return 1
+:text stderr 64
+[BUILD] ERROR   Library name must be a valid C identifier: 2bad
 
 
 :test stblib_real_bootstrap
@@ -227,7 +240,6 @@ sh
 [BUILD] INFO    Same copyright line is in mylib.h:50
 
 :file 25 .side_effects/lib/LICENSE
-:file 27 .side_effects/lib/README.md
 :file 28 .side_effects/lib/src/main.c
 :file 25 .side_effects/lib/mylib.h
 :file 42 .side_effects/lib/.github/workflows/ci.yml
@@ -236,7 +248,12 @@ sh
 :file 25 .side_effects/lib/.clangd
 :file 28 .side_effects/lib/.gitignore
 :file 30 .side_effects/lib/CHANGELOG.md
-:file_contains 28 .side_effects/lib/src/main.c 97
+:file 40 .side_effects/lib/tests/hello/test.tspec
+:file_blob 32 .side_effects/lib/.gitattributes 89
+# Keep byte counts in .tspec files and their fixtures intact on checkout.
+tests/** -text
+
+:file_blob 28 .side_effects/lib/src/main.c 97
 #define MYLIB_IMPLEMENTATION
 #include "mylib.h"
 
@@ -245,22 +262,30 @@ int main(void) {
   return 0;
 }
 
-:file_contains 27 .side_effects/lib/README.md 390
+:command readme
+:blob executable 3
+cat
+:blob args 27
+.side_effects/lib/README.md
+:int return 0
+:text stdout_contains 269
 # mylib
 
-[![.github/workflows/ci.yml](https://github.com/octo/mylib/actions/workflows/ci.yml/badge.svg)](https://github.com/octo/mylib/actions/workflows/ci.yml)
+[![CI](https://github.com/octo/mylib/actions/workflows/ci.yml/badge.svg)](https://github.com/octo/mylib/actions/workflows/ci.yml) [![CD](https://github.com/octo/mylib/actions/workflows/cd.yml/badge.svg)](https://github.com/octo/mylib/actions/workflows/cd.yml)
 
-[![.github/workflows/cd.yml](https://github.com/octo/mylib/actions/workflows/cd.yml/badge.svg)](https://github.com/octo/mylib/actions/workflows/cd.yml)
+:text stdout_contains 104
+## Table of Contents
 
-## How to build
+- [Usage](#usage)
+- [Building](#building)
+- [Tests](#tests)
+- [License](#license)
 
-```console
-cc -o build build.c
-./build
-./build --help
-```
+:text stdout_contains 163
+[stb](https://github.com/nothings/stb)-style single header. Copy [mylib.h](mylib.h) and define
+`MYLIB_IMPLEMENTATION` before including it in one translation unit.
 
-:file_contains 25 .side_effects/lib/.clangd 139
+:file_blob 25 .side_effects/lib/.clangd 139
 If:
   PathMatch: .*\.[ch]
 CompileFlags:
@@ -287,6 +312,21 @@ sed
 Copyright (c)
 :text stdout_contains 8
  tester
+
+:command build_project
+:blob executable 2
+sh
+:blob args 42
+-c "cd .side_effects/lib && ./build -c cc"
+:int return 0
+:command run_project
+:blob executable 26
+.side_effects/lib/out/core
+:blob args 0
+
+:int return 0
+:text stdout 14
+Hello, World!
 
 :command compile_main
 :blob executable 2
@@ -340,7 +380,7 @@ sh
 :blob args 78
 -c "cd .side_effects/lib && USER=tester ./build bootstrap -n mylib -l -g octo"
 :int return 0
-:text stdout 533
+:text stdout 588
 [BUILD] INFO    Skipping existing file: LICENSE
 [BUILD] INFO    Skipping existing file: README.md
 [BUILD] INFO    Skipping existing file: src/main.c
@@ -349,6 +389,7 @@ sh
 [BUILD] INFO    Skipping existing file: .github/workflows/cd.yml
 [BUILD] INFO    Skipping existing file: .clang-format
 [BUILD] INFO    Skipping existing file: .clangd
+[BUILD] INFO    Skipping existing file: .gitattributes
 [BUILD] INFO    Skipping existing file: .gitignore
 [BUILD] INFO    Skipping existing file: CHANGELOG.md
 
@@ -418,7 +459,6 @@ sh
 [BUILD] INFO    GitHub user in README.md badges is 'octo' (from git remote 'origin'), pass --github <user> if that is wrong
 
 :file 25 .side_effects/app/LICENSE
-:file 27 .side_effects/app/README.md
 :file 28 .side_effects/app/src/main.c
 :file 42 .side_effects/app/.github/workflows/ci.yml
 :file 42 .side_effects/app/.github/workflows/cd.yml
@@ -426,7 +466,12 @@ sh
 :file 25 .side_effects/app/.clangd
 :file 28 .side_effects/app/.gitignore
 :file 30 .side_effects/app/CHANGELOG.md
-:file_contains 28 .side_effects/app/src/main.c 80
+:file 40 .side_effects/app/tests/hello/test.tspec
+:file_blob 32 .side_effects/app/.gitattributes 89
+# Keep byte counts in .tspec files and their fixtures intact on checkout.
+tests/** -text
+
+:file_blob 28 .side_effects/app/src/main.c 80
 #include <stdio.h>
 
 int main(void) {
@@ -434,26 +479,51 @@ int main(void) {
   return 0;
 }
 
-:file_contains 27 .side_effects/app/README.md 380
+:command readme
+:blob executable 3
+cat
+:blob args 27
+.side_effects/app/README.md
+:int return 0
+:text stdout_contains 259
 # app
 
-[![.github/workflows/ci.yml](https://github.com/octo/app/actions/workflows/ci.yml/badge.svg)](https://github.com/octo/app/actions/workflows/ci.yml)
+[![CI](https://github.com/octo/app/actions/workflows/ci.yml/badge.svg)](https://github.com/octo/app/actions/workflows/ci.yml) [![CD](https://github.com/octo/app/actions/workflows/cd.yml/badge.svg)](https://github.com/octo/app/actions/workflows/cd.yml)
 
-[![.github/workflows/cd.yml](https://github.com/octo/app/actions/workflows/cd.yml/badge.svg)](https://github.com/octo/app/actions/workflows/cd.yml)
-
-## How to build
-
-```console
+:text stdout_contains 49
+[build.c](https://github.com/Strongleong/build.c)
+:text stdout_contains 39
 cc -o build build.c
 ./build
-./build --help
-```
+./out/core
 
-:file_contains 25 .side_effects/app/.clangd 63
+:text stdout_contains 45
+[Strum](https://github.com/Strongleong/Strum)
+:text stdout_contains 43
+./build test --tspec-runner /path/to/runner
+:text stdout_contains 86
+## Table of Contents
+
+- [Building](#building)
+- [Tests](#tests)
+- [License](#license)
+
+:text stdout_contains 18
+[LICENSE](LICENSE)
+:file_blob 25 .side_effects/app/.clangd 63
 If:
   PathMatch: .*\.[ch]
 CompileFlags:
   Add: [-I., -std=c99]
+
+:command regenerate_contents
+:blob executable 2
+sh
+:blob args 40
+-c "cd .side_effects/app && ./build toc"
+:int return 0
+:text stdout_contains 24
+README.md is up to date
 
 :command workflows_match_build_c
 :blob executable 4
@@ -471,6 +541,21 @@ sed
 Copyright (c)
 :text stdout_contains 8
  tester
+
+:command build_project
+:blob executable 2
+sh
+:blob args 42
+-c "cd .side_effects/app && ./build -c cc"
+:int return 0
+:command run_project
+:blob executable 26
+.side_effects/app/out/core
+:blob args 0
+
+:int return 0
+:text stdout 14
+Hello, World!
 
 :command compile_main
 :blob executable 2
@@ -501,7 +586,7 @@ sh
 :blob args 65
 -c "cd .side_effects/app && USER=tester ./build bootstrap -n app"
 :int return 0
-:text stdout 485
+:text stdout 540
 [BUILD] INFO    Skipping existing file: LICENSE
 [BUILD] INFO    Skipping existing file: README.md
 [BUILD] INFO    Skipping existing file: src/main.c
@@ -509,8 +594,95 @@ sh
 [BUILD] INFO    Skipping existing file: .github/workflows/cd.yml
 [BUILD] INFO    Skipping existing file: .clang-format
 [BUILD] INFO    Skipping existing file: .clangd
+[BUILD] INFO    Skipping existing file: .gitattributes
 [BUILD] INFO    Skipping existing file: .gitignore
 [BUILD] INFO    Skipping existing file: CHANGELOG.md
 
 :blob stderr 0
 
+
+:test existing_main_does_not_get_a_hello_test
+:command prepare
+:blob executable 2
+sh
+:blob args 181
+-c "mkdir -p .side_effects/existing/src && cp build.c .side_effects/existing && cd .side_effects/existing && echo 'int main(void) { return 0; }' > src/main.c && cc build.c -o build"
+:int return 0
+:command bootstrap
+:blob executable 2
+sh
+:blob args 71
+-c "cd .side_effects/existing && ./build bootstrap -n existing -g octo"
+:int return 0
+:file_blob 33 .side_effects/existing/src/main.c 29
+int main(void) { return 0; }
+
+:command no_hello_test
+:blob executable 2
+sh
+:blob args 60
+-c "test ! -e .side_effects/existing/tests/hello/test.tspec"
+:int return 0
+
+:test toc_updates_only_the_list
+:command prepare
+:blob executable 2
+sh
+:blob args 102
+-c "cp build.c toc.md .side_effects && cd .side_effects && mv toc.md README.md && cc build.c -o build"
+:int return 0
+:command dry_run
+:blob executable 2
+sh
+:blob args 66
+-c "cd .side_effects && ./build -r toc && cmp README.md ../toc.md"
+:int return 0
+:text stdout_contains 23
+Would update README.md
+
+:command update
+:blob executable 2
+sh
+:blob args 36
+-c "cd .side_effects && ./build toc"
+:int return 0
+:file_text 23 .side_effects/README.md 331
+# Library
+
+## Features
+
+## Table of Contents
+
+- [Getting started!](#getting-started)
+  - [`cc` flags](#cc-flags)
+- [Getting started!](#getting-started-1)
+
+- [Handwritten link](#features)
+
+Keep this paragraph.
+
+## Getting started!
+
+### `cc` flags
+
+```sh
+## Not a heading
+```
+
+~~~c
+## Neither is this
+~~~
+
+## Getting started!
+
+Done.
+
+:command repeat
+:blob executable 2
+sh
+:blob args 36
+-c "cd .side_effects && ./build toc"
+:text stdout_contains 24
+README.md is up to date
+
+:int return 0
