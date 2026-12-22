@@ -15,9 +15,9 @@ cc
 :blob args 29
 -r -c cc -o .side_effects/out
 :int return 1
-:text stderr_contains@posix 82
-[BUILD] ERROR   Mixed C and C++ sources in core; split them into separate targets
+:text stderr_contains@posix 93
+[BUILD] ERROR   Mixed C and C++ sources in mixed_languages; split them into separate targets
 
-:text stderr_contains@windows 86
-[BUILD] ERROR   Mixed C and C++ sources in core.exe; split them into separate targets
+:text stderr_contains@windows 97
+[BUILD] ERROR   Mixed C and C++ sources in mixed_languages.exe; split them into separate targets
 

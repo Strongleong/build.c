@@ -26,21 +26,21 @@ env
 :blob stdout_contains@posix 60
 ^[[90m[BUILD]^[[0m ^[[38;5;239mTRACE^[[0m   is_fs("src", 2)
 
-:blob stdout_contains@posix 67
-^[[90m[BUILD]^[[0m ^[[38;5;243mDEBUG^[[0m   Registered target core
+:blob stdout_contains@posix 70
+^[[90m[BUILD]^[[0m ^[[38;5;243mDEBUG^[[0m   Registered target logging
 
-:blob stdout_contains@posix 61
-^[[90m[BUILD]^[[0m ^[[38;5;37mVERBOSE^[[0m Building core (C)
+:blob stdout_contains@posix 64
+^[[90m[BUILD]^[[0m ^[[38;5;37mVERBOSE^[[0m Building logging (C)
 
 :text stdout_contains@posix 80
 ^[[90m[BUILD]^[[0m ^[[36mINFO^[[0m    Would create directory: .side_effects/out
 
 :blob stdout_contains@windows 31
 [BUILD] TRACE   is_fs("src", 2)
-:blob stdout_contains@windows 42
-[BUILD] DEBUG   Registered target core.exe
-:blob stdout_contains@windows 37
-[BUILD] VERBOSE Building core.exe (C)
+:blob stdout_contains@windows 45
+[BUILD] DEBUG   Registered target logging.exe
+:blob stdout_contains@windows 40
+[BUILD] VERBOSE Building logging.exe (C)
 :blob stdout_contains@windows 57
 [BUILD] INFO    Would create directory: .side_effects/out
 
@@ -372,7 +372,7 @@ cc
 :blob args 32
 -r -l trace -o .side_effects/out
 :int return 0
-:blob stdout_contains 32
-[BUILD] TRACE   build_file_impl(
-:blob stdout_contains 21
-, {"app.c", "(null)",
+:blob stdout_contains 31
+[BUILD] TRACE   build_dir_impl(
+:blob stdout_contains 19
+, {"src", "(null)",

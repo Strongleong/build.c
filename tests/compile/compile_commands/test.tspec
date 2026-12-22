@@ -18,8 +18,8 @@ mkdir
 :command copy
 :blob executable 2
 cp
-:blob args 48
--rL src app.c app.flags build.c .side_effects/ok
+:blob args 41
+-rL src examples build.c .side_effects/ok
 :int return 0
 :command compile_project_build
 :blob executable 2
@@ -46,47 +46,47 @@ sh
 :blob args@windows 103
 -c "cd .side_effects/ok && sed 's/""directory"": "".*""/""directory"": ""DIR""/' compile_commands.json"
 :int return 0
-:text stdout 616
+:text stdout 626
 [
   {
     "directory": "DIR",
     "file": "src/main.c",
-    "output": "out/core",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/main.c", "-o", "out/core"]
+    "output": "out/ok",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/main.c", "-o", "out/ok"]
   },
   {
     "directory": "DIR",
     "file": "src/util.c",
-    "output": "out/core",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/util.c", "-o", "out/core"]
+    "output": "out/ok",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/util.c", "-o", "out/ok"]
   },
   {
     "directory": "DIR",
-    "file": "app.c",
+    "file": "examples/app.c",
     "output": "out/app",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "app.c", "-o", "out/app", "-DGREETING=\"hi\\there\""]
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "examples/app.c", "-o", "out/app", "-DGREETING=\"hi\\there\""]
   }
 ]
 
-:text stdout@windows 650
+:text stdout@windows 662
 [
   {
     "directory": "DIR",
     "file": "src\\main.c",
-    "output": "out\\core.exe",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\main.c", "-o", "out\\core.exe"]
+    "output": "out\\ok.exe",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\main.c", "-o", "out\\ok.exe"]
   },
   {
     "directory": "DIR",
     "file": "src\\util.c",
-    "output": "out\\core.exe",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\util.c", "-o", "out\\core.exe"]
+    "output": "out\\ok.exe",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\util.c", "-o", "out\\ok.exe"]
   },
   {
     "directory": "DIR",
-    "file": "app.c",
+    "file": "examples\\app.c",
     "output": "out\\app.exe",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "app.c", "-o", "out\\app.exe", "-DGREETING=\"hi\\there\""]
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "examples\\app.c", "-o", "out\\app.exe", "-DGREETING=\"hi\\there\""]
   }
 ]
 
@@ -106,47 +106,47 @@ sh
 :blob args@windows 103
 -c "cd .side_effects/ok && sed 's/""directory"": "".*""/""directory"": ""DIR""/' compile_commands.json"
 :int return 0
-:text stdout 616
+:text stdout 626
 [
   {
     "directory": "DIR",
     "file": "src/main.c",
-    "output": "out/core",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/main.c", "-o", "out/core"]
+    "output": "out/ok",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/main.c", "-o", "out/ok"]
   },
   {
     "directory": "DIR",
     "file": "src/util.c",
-    "output": "out/core",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/util.c", "-o", "out/core"]
+    "output": "out/ok",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/util.c", "-o", "out/ok"]
   },
   {
     "directory": "DIR",
-    "file": "app.c",
+    "file": "examples/app.c",
     "output": "out/app",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "app.c", "-o", "out/app", "-DGREETING=\"hi\\there\""]
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "examples/app.c", "-o", "out/app", "-DGREETING=\"hi\\there\""]
   }
 ]
 
-:text stdout@windows 650
+:text stdout@windows 662
 [
   {
     "directory": "DIR",
     "file": "src\\main.c",
-    "output": "out\\core.exe",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\main.c", "-o", "out\\core.exe"]
+    "output": "out\\ok.exe",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\main.c", "-o", "out\\ok.exe"]
   },
   {
     "directory": "DIR",
     "file": "src\\util.c",
-    "output": "out\\core.exe",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\util.c", "-o", "out\\core.exe"]
+    "output": "out\\ok.exe",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\util.c", "-o", "out\\ok.exe"]
   },
   {
     "directory": "DIR",
-    "file": "app.c",
+    "file": "examples\\app.c",
     "output": "out\\app.exe",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "app.c", "-o", "out\\app.exe", "-DGREETING=\"hi\\there\""]
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "examples\\app.c", "-o", "out\\app.exe", "-DGREETING=\"hi\\there\""]
   }
 ]
 
@@ -169,8 +169,8 @@ mkdir
 :command copy
 :blob executable 2
 cp
-:blob args 52
--rL src app.c app.flags build.c .side_effects/failed
+:blob args 45
+-rL src examples build.c .side_effects/failed
 :int return 0
 :command compile_project_build
 :blob executable 2
@@ -189,8 +189,8 @@ sh
 :command break_app
 :blob executable 2
 sh
-:blob args 46
--c "echo broken >> .side_effects/failed/app.c"
+:blob args 55
+-c "echo broken >> .side_effects/failed/examples/app.c"
 :int return 0
 :command build_fails
 :blob executable 2
@@ -206,47 +206,47 @@ sh
 :blob args@windows 107
 -c "cd .side_effects/failed && sed 's/""directory"": "".*""/""directory"": ""DIR""/' compile_commands.json"
 :int return 0
-:text stdout 616
+:text stdout 642
 [
   {
     "directory": "DIR",
     "file": "src/main.c",
-    "output": "out/core",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/main.c", "-o", "out/core"]
+    "output": "out/failed",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/main.c", "-o", "out/failed"]
   },
   {
     "directory": "DIR",
     "file": "src/util.c",
-    "output": "out/core",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/util.c", "-o", "out/core"]
+    "output": "out/failed",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src/util.c", "-o", "out/failed"]
   },
   {
     "directory": "DIR",
-    "file": "app.c",
+    "file": "examples/app.c",
     "output": "out/app",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "app.c", "-o", "out/app", "-DGREETING=\"hi\\there\""]
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "examples/app.c", "-o", "out/app", "-DGREETING=\"hi\\there\""]
   }
 ]
 
-:text stdout@windows 650
+:text stdout@windows 678
 [
   {
     "directory": "DIR",
     "file": "src\\main.c",
-    "output": "out\\core.exe",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\main.c", "-o", "out\\core.exe"]
+    "output": "out\\failed.exe",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\main.c", "-o", "out\\failed.exe"]
   },
   {
     "directory": "DIR",
     "file": "src\\util.c",
-    "output": "out\\core.exe",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\util.c", "-o", "out\\core.exe"]
+    "output": "out\\failed.exe",
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "src\\util.c", "-o", "out\\failed.exe"]
   },
   {
     "directory": "DIR",
-    "file": "app.c",
+    "file": "examples\\app.c",
     "output": "out\\app.exe",
-    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "app.c", "-o", "out\\app.exe", "-DGREETING=\"hi\\there\""]
+    "arguments": ["cc", "-std=c99", "-Wall", "-Wextra", "-O3", "-I.", "-I./libs", "examples\\app.c", "-o", "out\\app.exe", "-DGREETING=\"hi\\there\""]
   }
 ]
 

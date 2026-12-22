@@ -10,7 +10,8 @@
  *
  * Configure targets in main():
  *
- *   build_dir(&options, "src", "app");       // All sources -> one target
+ *   build_dir(&options, "src");              // All sources -> one executable named after the project folder
+ *   build_dir(&options, "tools", "tool");    // Explicit output name
  *   build_children(&options, "examples");    // Each immediate file/directory -> one target
  *   build_file(&options, "tools/foo.c");     // One source file -> one target
  *
@@ -2841,13 +2842,31 @@ static bool make_source_flags_file(char *out, size_t cap, const char *source_fil
   return n >= 0 && (size_t)n < cap;
 }
 
+static const char *project_folder(char cwd[BUILD_PATH_MAX]) {
+  LOG_TRACE("project_folder(%p)", (void *)cwd);
+
+  if (getcwd(cwd, BUILD_PATH_MAX) == NULL) {
+    LOG_ERROR("Could not get the current directory: %s", strerror(errno));
+    return NULL;
+  }
+
+  const char *name = path_basename(cwd);
+
+  if (*name == '\0') {
+    LOG_ERROR("Could not get the project name from %s", cwd);
+    return NULL;
+  }
+
+  if (strlen(name) >= BUILD_NAME_MAX) {
+    LOG_ERROR("Project folder name is too long: %s", name);
+    return NULL;
+  }
+
+  return name;
+}
+
 bool build_dir_impl(const BuildOptions *options, const BuildDirParams params) {
   LOG_TRACE("build_dir_impl(%p, {\"%s\", \"%s\", %p})", (void *)options, params.source_dir, LOG_STR(params.output_name), (void *)params.flags);
-
-  if (params.output_name == NULL) {
-    LOG_ERROR("build_dir(\"%s\") needs an output name", params.source_dir);
-    return false;
-  }
 
   if (!is_fs(params.source_dir, FS_DIR)) {
     LOG_ERROR("Source directory does not exist: %s", params.source_dir);
@@ -2865,12 +2884,19 @@ bool build_dir_impl(const BuildOptions *options, const BuildDirParams params) {
     return false;
   }
 
+  char        cwd[BUILD_PATH_MAX];
+  const char *name = params.output_name != NULL ? params.output_name : project_folder(cwd);
+
+  if (name == NULL) {
+    return false;
+  }
+
   char output_name[BUILD_NAME_MAX];
   char flags_file[BUILD_PATH_MAX];
 
-  // NOTE: A name with an extension is used as is, any other gets EXE_SUFFIX.
-  if (!make_output_name(output_name, sizeof(output_name), params.output_name, strchr(params.output_name, '.') != NULL ? "" : NULL)) {
-    LOG_ERROR("Output name is too long: %s", params.output_name);
+  // NOTE: Only an explicit output name can override EXE_SUFFIX. Project folders can have dots in them.
+  if (!make_output_name(output_name, sizeof(output_name), name, params.output_name != NULL && strchr(name, '.') != NULL ? "" : NULL)) {
+    LOG_ERROR("Output name is too long: %s", name);
     return false;
   }
 
@@ -3220,15 +3246,15 @@ static bool update_toc(const BuildOptions *options) {
 static bool bootstrap(const BuildOptions *options, const char *proj_name, const char *github, bool is_stb) {
   LOG_TRACE("bootstrap(%p, \"%s\", \"%s\", %s)", (void *)options, LOG_STR(proj_name), LOG_STR(github), is_stb ? "true" : "false");
 
-  char cwd[BUILD_PATH_MAX];
+  char        cwd[BUILD_PATH_MAX];
+  const char *folder = project_folder(cwd);
+
+  if (folder == NULL) {
+    return false;
+  }
 
   if (proj_name == NULL) {
-    if (getcwd(cwd, sizeof(cwd)) == NULL) {
-      LOG_ERROR("Could not get the current directory: %s", strerror(errno));
-      return false;
-    }
-
-    proj_name = path_basename(cwd);
+    proj_name = folder;
     LOG_INFO("Project name is '%s' (the folder name), pass --name <name> if that is wrong", proj_name);
   }
 
@@ -3287,7 +3313,7 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "```console\n"
     "cc -o build build.c\n"
     "./build\n"
-    "./out/core\n"
+    "./out/%s\n"
     "```\n"
     "\n"
     "## Tests\n"
@@ -3676,7 +3702,7 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
   char   main_text[sizeof(main_lib) + 3 * BUILD_NAME_MAX];
   char   clangd_text[sizeof(clangd) + sizeof(clangd_lib) + 2 * BUILD_NAME_MAX];
   char   usage[sizeof(usage_lib) + 3 * BUILD_NAME_MAX] = "";
-  char   readme_text[sizeof(readme) + 9 * BUILD_NAME_MAX + sizeof(usage)];
+  char   readme_text[sizeof(readme) + 10 * BUILD_NAME_MAX + sizeof(usage)];
   char   lib_path[BUILD_NAME_MAX + 2];
   char   lib_text[sizeof(lib_h) + 32 * BUILD_NAME_MAX + sizeof(license_text) + 4];
   size_t lib_len        = 0;
@@ -3744,7 +3770,7 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     snprintf(clangd_text + strlen(clangd_text), sizeof(clangd_text) - strlen(clangd_text), clangd_lib, proj_name, upper);
   }
 
-  snprintf(readme_text, sizeof(readme_text), readme, proj_name, github, proj_name, github, proj_name, github, proj_name, github, proj_name, usage);
+  snprintf(readme_text, sizeof(readme_text), readme, proj_name, github, proj_name, github, proj_name, github, proj_name, github, proj_name, usage, folder);
 
   for (const char *p = license; !starts_with(p, "Copyright"); p++) {
     if (*p == '\n') {
@@ -4696,20 +4722,18 @@ int main(int argc, char **argv) {
     return build_end(&options, false);
   }
 
-  // CHANGEME: your targets. Extra compiler flags go to any of them:
-  //   build_dir(&options, "src", "app", .flags = (const char *const[]){"-lm", NULL})
+  // CHANGEME: your targets.
   bool ok = true;
 
-  // A directory to one executable: ./src/{core,net}/{a.c,b.c} -> ./out/core
-  ok &= build_dir(&options, "src", "core");
+  if (is_fs("src", FS_DIR)) {
+    ok &= build_dir(&options, "src");
+  }
 
-  // Each child of a directory to its own executable: ./examples/foo.c -> ./out/foo, ./examples/bar/{a.c,b.c} -> ./out/bar
   ok &= build_children(&options, "examples");
 
-  // One file to one executable with the same base name: ./app.c -> ./out/app
-  if (is_fs("app.c", FS_FILE)) {
-    ok &= build_file(&options, "app.c");
-  }
+  // Other recipes:
+  // ok &= build_dir(&options, "src", "app", .flags = (const char *const[]){"-lm", NULL});
+  // ok &= build_file(&options, "app.c");
 
   if (ok) {
     /* CHANGEME: add project-specific steps after a successful build. */

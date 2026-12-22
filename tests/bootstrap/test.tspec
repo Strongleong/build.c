@@ -320,8 +320,8 @@ sh
 -c "cd .side_effects/lib && ./build -c cc"
 :int return 0
 :command run_project
-:blob executable 26
-.side_effects/lib/out/core
+:blob executable 25
+.side_effects/lib/out/lib
 :blob args 0
 
 :int return 0
@@ -492,10 +492,10 @@ cat
 
 :text stdout_contains 49
 [build.c](https://github.com/Strongleong/build.c)
-:text stdout_contains 39
+:text stdout_contains 38
 cc -o build build.c
 ./build
-./out/core
+./out/app
 
 :text stdout_contains 45
 [Strum](https://github.com/Strongleong/Strum)
@@ -549,8 +549,8 @@ sh
 -c "cd .side_effects/app && ./build -c cc"
 :int return 0
 :command run_project
-:blob executable 26
-.side_effects/app/out/core
+:blob executable 25
+.side_effects/app/out/app
 :blob args 0
 
 :int return 0

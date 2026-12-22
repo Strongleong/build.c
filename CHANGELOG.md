@@ -2,6 +2,13 @@
 
 ## Upcoming
 
+### Changed
+
+- `build_dir(&options, "src")` names the executable after the project folder.
+  You can still pass the output name as the third argument.
+- The default recipe builds `src/` and each child of `examples/`. Uncomment
+  the `build_file()` call in `main()` to build `app.c` too.
+
 ## v2.3.0
 
 ### Added

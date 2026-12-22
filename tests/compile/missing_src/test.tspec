@@ -1,6 +1,6 @@
 :version 2
 
-:test missing_source_directory_fails
+:test no_src_or_examples_means_nothing_to_build
 :command compile
 :blob executable 2
 cc
@@ -14,27 +14,60 @@ cc
 .side_effects/build
 :blob args 29
 -r -c cc -o .side_effects/out
-:int return 1
-:text stderr_contains 53
-[BUILD] ERROR   Source directory does not exist: src
+:int return 3
+:blob stderr_contains 32
+[BUILD] WARN    Nothing to build
 
-:blob stderr_contains 31
-[BUILD] ERROR   Build failed in
-
-:test build_dir_without_an_output_name_fails
+:test examples_build_without_src
 :command prepare
 :blob executable 2
 sh
-:blob args 164
--c "mkdir -p .side_effects/noname && sed 's/, ""core"")/)/' build.c > .side_effects/noname/build.c && cc .side_effects/noname/build.c -o .side_effects/noname/build"
-:blob args@windows 168
--c "mkdir -p .side_effects/noname && sed 's/, ""core"")/)/' build.c > .side_effects/noname/build.c && cc .side_effects/noname/build.c -o .side_effects/noname/build.exe"
+:blob args 165
+-c "mkdir -p .side_effects/lib/examples && cp build.c .side_effects/lib && cp app.c .side_effects/lib/examples/demo.c && cd .side_effects/lib && cc build.c -o build"
+:blob args@windows 169
+-c "mkdir -p .side_effects/lib/examples && cp build.c .side_effects/lib && cp app.c .side_effects/lib/examples/demo.c && cd .side_effects/lib && cc build.c -o build.exe"
 :int return 0
 :command build
 :blob executable 2
 sh
-:blob args 52
--c "cd .side_effects/noname && ./build -c cc -o out"
-:int return 1
-:blob stderr_contains 53
-[BUILD] ERROR   build_dir("src") needs an output name
+:blob args 42
+-c "cd .side_effects/lib && ./build -c cc"
+:int return 0
+:file@posix 26 .side_effects/lib/out/demo
+:file@windows 30 .side_effects/lib/out/demo.exe
+
+:test project_folder_with_a_dot_gets_the_executable_suffix
+:command prepare
+:blob executable 2
+sh
+:blob args 183
+-c "mkdir -p .side_effects/my.project/src && cp build.c .side_effects/my.project && cp app.c .side_effects/my.project/src/main.c && cd .side_effects/my.project && cc build.c -o build"
+:blob args@windows 187
+-c "mkdir -p .side_effects/my.project/src && cp build.c .side_effects/my.project && cp app.c .side_effects/my.project/src/main.c && cd .side_effects/my.project && cc build.c -o build.exe"
+:int return 0
+:command build
+:blob executable 2
+sh
+:blob args 49
+-c "cd .side_effects/my.project && ./build -c cc"
+:int return 0
+:file@posix 39 .side_effects/my.project/out/my.project
+:file@windows 43 .side_effects/my.project/out/my.project.exe
+
+:test explicit_output_name_wins
+:command prepare
+:blob executable 2
+sh
+:blob args 213
+-c "mkdir -p .side_effects/named/src && cp app.c .side_effects/named/src/main.c && sed 's/""src"");/""src"", ""override"");/' build.c > .side_effects/named/build.c && cd .side_effects/named && cc build.c -o build"
+:blob args@windows 217
+-c "mkdir -p .side_effects/named/src && cp app.c .side_effects/named/src/main.c && sed 's/""src"");/""src"", ""override"");/' build.c > .side_effects/named/build.c && cd .side_effects/named && cc build.c -o build.exe"
+:int return 0
+:command build
+:blob executable 2
+sh
+:blob args 44
+-c "cd .side_effects/named && ./build -c cc"
+:int return 0
+:file@posix 32 .side_effects/named/out/override
+:file@windows 36 .side_effects/named/out/override.exe

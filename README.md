@@ -49,9 +49,12 @@ What? You thing there is too much shit in here that you do not want? Bitch just 
 Targets live in `main()`:
 
 ```c
-build_dir(&options, "src", "app");       // whole src/ -> one binary
+if (is_fs("src", FS_DIR)) {
+  build_dir(&options, "src");            // whole src/ -> out/<project folder>
+}
+
 build_children(&options, "examples");    // every file or dir in examples/ -> its own binary
-build_file(&options, "tools/foo.c");     // one file -> one binary
+// build_file(&options, "tools/foo.c");  // one file -> one binary
 ```
 
 Extra compiler flags go to `build.flags` (or `foo.flags` for `foo.c`) next to the sources, or right into the call with `.flags = ...`.
@@ -89,15 +92,16 @@ In the second example, `-l` (`--stblib`) adds `mylib.h` and a usage example in `
 The library name goes into C identifiers, so use letters, digits and underscores and don't start with a digit.
 `-g` (`--github`) sets the owner in the README badges. By default it's the owner of the GitHub remote `origin`, then your system user name.
 
-Both templates build and run the same way.
+Both templates build and run the same way. This example uses a folder named `shredder`.
 
 ```console
 ./build
-./out/core
+./out/shredder
 ./build test
 ```
 
-To rename the binary, change `"core"` in the `build_dir()` call in `build.c`.
+`build_dir(&options, "src")` takes the executable name from the current folder, even if you passed `--name` to `bootstrap`.
+Use `build_dir(&options, "src", "app")` for a fixed name. Windows adds `.exe`.
 The starter [Strum](https://github.com/Strongleong/Strum) test in `tests/hello/test.tspec` compiles
 `src/main.c` with `cc` and checks that it prints `Hello, World!`. Replace it when you change the program.
 

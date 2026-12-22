@@ -29,11 +29,11 @@ cc
 :text stdout_contains 58
 [BUILD] INFO    Would create directory: .side_effects/out
 
-:text stdout_contains@posix 114
-+ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+:text stdout_contains@posix 117
++ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/targets -DFROM_FLAGS_FILE
 
-:text stdout_contains@windows 118
-+ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\core.exe -DFROM_FLAGS_FILE
+:text stdout_contains@windows 121
++ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\targets.exe -DFROM_FLAGS_FILE
 
 :text stdout_contains@posix 97
 + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs examples/hello.c -o .side_effects/out/hello -DHELLO
@@ -47,11 +47,11 @@ cc
 :text stdout_contains@windows 114
 + cc -std=c99 -Wall -Wextra -O3 -I. -I./libs examples\multi\a.c examples\multi\b.c -o .side_effects/out\multi.exe
 
-:text stdout_contains@posix 76
-+ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out/app
+:text stdout_contains@posix 85
++ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs examples/app.c -o .side_effects/out/app
 
-:text stdout_contains@windows 80
-+ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out\app.exe
+:text stdout_contains@windows 89
++ cc -std=c99 -Wall -Wextra -O3 -I. -I./libs examples\app.c -o .side_effects/out\app.exe
 
 :blob stdout_contains 46
 [BUILD] INFO    Build completed (4 targets) in
@@ -71,11 +71,11 @@ cc
 :blob args 32
 -r -d -c cc -o .side_effects/out
 :int return 0
-:text stdout_contains@posix 161
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+:text stdout_contains@posix 164
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/targets -DFROM_FLAGS_FILE
 
-:text stdout_contains@windows 165
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\core.exe -DFROM_FLAGS_FILE
+:text stdout_contains@windows 168
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\targets.exe -DFROM_FLAGS_FILE
 
 :text stdout_contains@posix 144
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples/hello.c -o .side_effects/out/hello -DHELLO
@@ -89,11 +89,11 @@ cc
 :text stdout_contains@windows 161
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples\multi\a.c examples\multi\b.c -o .side_effects/out\multi.exe
 
-:text stdout_contains@posix 123
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs app.c -o .side_effects/out/app
+:text stdout_contains@posix 132
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples/app.c -o .side_effects/out/app
 
-:text stdout_contains@windows 127
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs app.c -o .side_effects/out\app.exe
+:text stdout_contains@windows 136
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=address -fno-omit-frame-pointer -I. -I./libs examples\app.c -o .side_effects/out\app.exe
 
 
 :test sanitizer_undefined
@@ -111,11 +111,11 @@ cc
 :blob args 54
 -r -d --sanitizer undefined -c cc -o .side_effects/out
 :int return 0
-:text stdout_contains@posix 163
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=undefined -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+:text stdout_contains@posix 166
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=undefined -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/targets -DFROM_FLAGS_FILE
 
-:text stdout_contains@windows 167
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=undefined -fno-omit-frame-pointer -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\core.exe -DFROM_FLAGS_FILE
+:text stdout_contains@windows 170
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=undefined -fno-omit-frame-pointer -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\targets.exe -DFROM_FLAGS_FILE
 
 
 :test sanitizer_none
@@ -133,11 +133,11 @@ cc
 :blob args 49
 -r -d --sanitizer none -c cc -o .side_effects/out
 :int return 0
-:text stdout_contains@posix 118
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+:text stdout_contains@posix 121
++ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/targets -DFROM_FLAGS_FILE
 
-:text stdout_contains@windows 122
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\core.exe -DFROM_FLAGS_FILE
+:text stdout_contains@windows 125
++ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\targets.exe -DFROM_FLAGS_FILE
 
 
 :test sanitizer_without_debug_warns
@@ -291,11 +291,11 @@ cc
 :blob args 51
 -r -d --sanitizer thread -c cc -o .side_effects/out
 :int return 0
-:text stdout_contains@posix 160
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/core -DFROM_FLAGS_FILE
+:text stdout_contains@posix 163
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs src/main.c src/net/net.c -o .side_effects/out/targets -DFROM_FLAGS_FILE
 
-:text stdout_contains@windows 121
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\core.exe -DFROM_FLAGS_FILE
+:text stdout_contains@windows 124
++ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs src\main.c src\net\net.c -o .side_effects/out\targets.exe -DFROM_FLAGS_FILE
 
 :text stdout_contains@posix 143
 + cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs examples/hello.c -o .side_effects/out/hello -DHELLO
@@ -309,11 +309,11 @@ cc
 :text stdout_contains@windows 117
 + cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs examples\multi\a.c examples\multi\b.c -o .side_effects/out\multi.exe
 
-:text stdout_contains@posix 122
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs app.c -o .side_effects/out/app
+:text stdout_contains@posix 131
++ cc -std=c99 -Wall -Wextra -O0 -g3 -fsanitize=thread -fno-omit-frame-pointer -I. -I./libs examples/app.c -o .side_effects/out/app
 
-:text stdout_contains@windows 83
-+ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs app.c -o .side_effects/out\app.exe
+:text stdout_contains@windows 92
++ cc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs examples\app.c -o .side_effects/out\app.exe
 
 :text stderr@windows 65
 [BUILD] WARN    No thread sanitizer for cc, building without one
@@ -335,11 +335,11 @@ cc
 :blob args 35
 -r -c cl -x cl -o .side_effects/out
 :int return 0
-:text stdout_contains@posix 114
-+ cl /std:c11 /nologo /W4 /O2 /I. /I./libs src/main.c src/net/net.c /Fe: .side_effects/out/core -DFROM_FLAGS_FILE
+:text stdout_contains@posix 117
++ cl /std:c11 /nologo /W4 /O2 /I. /I./libs src/main.c src/net/net.c /Fe: .side_effects/out/targets -DFROM_FLAGS_FILE
 
-:text stdout_contains@windows 118
-+ cl /std:c11 /nologo /W4 /O2 /I. /I./libs src\main.c src\net\net.c /Fe: .side_effects/out\core.exe -DFROM_FLAGS_FILE
+:text stdout_contains@windows 121
++ cl /std:c11 /nologo /W4 /O2 /I. /I./libs src\main.c src\net\net.c /Fe: .side_effects/out\targets.exe -DFROM_FLAGS_FILE
 
 :text stdout_contains@posix 97
 + cl /std:c11 /nologo /W4 /O2 /I. /I./libs examples/hello.c /Fe: .side_effects/out/hello -DHELLO
@@ -353,11 +353,11 @@ cc
 :text stdout_contains@windows 114
 + cl /std:c11 /nologo /W4 /O2 /I. /I./libs examples\multi\a.c examples\multi\b.c /Fe: .side_effects/out\multi.exe
 
-:text stdout_contains@posix 76
-+ cl /std:c11 /nologo /W4 /O2 /I. /I./libs app.c /Fe: .side_effects/out/app
+:text stdout_contains@posix 85
++ cl /std:c11 /nologo /W4 /O2 /I. /I./libs examples/app.c /Fe: .side_effects/out/app
 
-:text stdout_contains@windows 80
-+ cl /std:c11 /nologo /W4 /O2 /I. /I./libs app.c /Fe: .side_effects/out\app.exe
+:text stdout_contains@windows 89
++ cl /std:c11 /nologo /W4 /O2 /I. /I./libs examples\app.c /Fe: .side_effects/out\app.exe
 
 
 :test msvc_debug_uses_address_sanitizer
@@ -375,11 +375,11 @@ cc
 :blob args 38
 -r -d -c cl -x cl -o .side_effects/out
 :int return 0
-:text stdout_contains@posix 99
-+ cl /std:c11 /nologo /W4 /Od /Zi /fsanitize=address /I. /I./libs app.c /Fe: .side_effects/out/app
+:text stdout_contains@posix 108
++ cl /std:c11 /nologo /W4 /Od /Zi /fsanitize=address /I. /I./libs examples/app.c /Fe: .side_effects/out/app
 
-:text stdout_contains@windows 103
-+ cl /std:c11 /nologo /W4 /Od /Zi /fsanitize=address /I. /I./libs app.c /Fe: .side_effects/out\app.exe
+:text stdout_contains@windows 112
++ cl /std:c11 /nologo /W4 /Od /Zi /fsanitize=address /I. /I./libs examples\app.c /Fe: .side_effects/out\app.exe
 
 :blob stderr 0
 
@@ -399,11 +399,11 @@ cc
 :blob args 60
 -r -d --sanitizer undefined -c cl -x cl -o .side_effects/out
 :int return 0
-:text stdout_contains@posix 80
-+ cl /std:c11 /nologo /W4 /Od /Zi /I. /I./libs app.c /Fe: .side_effects/out/app
+:text stdout_contains@posix 89
++ cl /std:c11 /nologo /W4 /Od /Zi /I. /I./libs examples/app.c /Fe: .side_effects/out/app
 
-:text stdout_contains@windows 84
-+ cl /std:c11 /nologo /W4 /Od /Zi /I. /I./libs app.c /Fe: .side_effects/out\app.exe
+:text stdout_contains@windows 93
++ cl /std:c11 /nologo /W4 /Od /Zi /I. /I./libs examples\app.c /Fe: .side_effects/out\app.exe
 
 :text stderr 68
 [BUILD] WARN    No undefined sanitizer for cl, building without one
@@ -425,8 +425,8 @@ cc
 :blob args 33
 -r -d -c gcc -o .side_effects/out
 :int return 0
-:text stdout_contains 85
-+ gcc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs app.c -o .side_effects/out\app.exe
+:text stdout_contains 94
++ gcc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs examples/app.c -o .side_effects/out\app.exe
 
 :text stderr 67
 [BUILD] WARN    No address sanitizer for gcc, building without one
@@ -487,11 +487,11 @@ cc
 :blob args 32
 -r -v -c cc -o .side_effects/out
 :int return 0
-:text stdout_contains@posix 34
-[BUILD] VERBOSE Building core (C)
+:text stdout_contains@posix 37
+[BUILD] VERBOSE Building targets (C)
 
-:text stdout_contains@windows 38
-[BUILD] VERBOSE Building core.exe (C)
+:text stdout_contains@windows 41
+[BUILD] VERBOSE Building targets.exe (C)
 
 :text stdout_contains@posix 52
 [BUILD] VERBOSE Read 1 flag(s) from src/build.flags
@@ -521,11 +521,11 @@ cc
 :text stdout_contains@windows 43
 [BUILD] DEBUG   Found source src\net\net.c
 
-:text stdout_contains@posix 39
-[BUILD] DEBUG   Registered target core
+:text stdout_contains@posix 42
+[BUILD] DEBUG   Registered target targets
 
-:text stdout_contains@windows 43
-[BUILD] DEBUG   Registered target core.exe
+:text stdout_contains@windows 46
+[BUILD] DEBUG   Registered target targets.exe
 
 :text stdout_contains@posix 57
 [BUILD] DEBUG   No flags file examples/multi/build.flags
@@ -549,11 +549,11 @@ cc
 :blob args 38
 -r -l trace -c cc -o .side_effects/out
 :int return 0
-:text stdout_contains@posix 40
-[BUILD] TRACE   register_target("core")
+:text stdout_contains@posix 43
+[BUILD] TRACE   register_target("targets")
 
-:text stdout_contains@windows 44
-[BUILD] TRACE   register_target("core.exe")
+:text stdout_contains@windows 47
+[BUILD] TRACE   register_target("targets.exe")
 
 :blob stdout_contains@posix 45
 [BUILD] TRACE   read_flags("src/build.flags",
@@ -597,8 +597,8 @@ mkdir
 :command copy
 :blob executable 2
 cp
-:blob args 49
--rL src examples app.c build.c .side_effects/proj
+:blob args 43
+-rL src examples build.c .side_effects/proj
 :int return 0
 :command compile_project_build
 :blob executable 2
@@ -616,8 +616,8 @@ sh
 :int return 0
 :blob stdout 0
 
-:file@posix 27 .side_effects/proj/out/core
-:file@windows 31 .side_effects/proj/out/core.exe
+:file@posix 27 .side_effects/proj/out/proj
+:file@windows 31 .side_effects/proj/out/proj.exe
 :file@posix 28 .side_effects/proj/out/hello
 :file@windows 32 .side_effects/proj/out/hello.exe
 :file@posix 28 .side_effects/proj/out/multi
@@ -641,7 +641,7 @@ cc
 :blob args 39
 -r -c "my ""c\c""" -o .side_effects/out
 :int return 0
-:blob stdout_contains@posix 102
-[BUILD] INFO    + "my \"c\\c\"" -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out/app
-:blob stdout_contains@windows 105
-[BUILD] INFO    + "my \"c\c\"" -std=c99 -Wall -Wextra -O3 -I. -I./libs app.c -o .side_effects/out\app.exe
+:blob stdout_contains@posix 111
+[BUILD] INFO    + "my \"c\\c\"" -std=c99 -Wall -Wextra -O3 -I. -I./libs examples/app.c -o .side_effects/out/app
+:blob stdout_contains@windows 114
+[BUILD] INFO    + "my \"c\c\"" -std=c99 -Wall -Wextra -O3 -I. -I./libs examples\app.c -o .side_effects/out\app.exe
