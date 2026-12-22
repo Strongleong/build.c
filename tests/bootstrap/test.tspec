@@ -299,9 +299,18 @@ CompileFlags:
 :command workflows_match_build_c
 :blob executable 4
 diff
-:blob args 82
--r --strip-trailing-cr ../../.github/workflows .side_effects/lib/.github/workflows
+:blob args 93
+-r -I source: --strip-trailing-cr ../../.github/workflows .side_effects/lib/.github/workflows
 :int return 0
+:command release_source
+:blob executable 3
+cat
+:blob args 42
+.side_effects/lib/.github/workflows/cd.yml
+:int return 0
+:text stdout_contains 24
+      source: 'mylib.h'
+
 :command license_line
 :blob executable 3
 sed
@@ -528,9 +537,18 @@ README.md is up to date
 :command workflows_match_build_c
 :blob executable 4
 diff
-:blob args 82
--r --strip-trailing-cr ../../.github/workflows .side_effects/app/.github/workflows
+:blob args 93
+-r -I source: --strip-trailing-cr ../../.github/workflows .side_effects/app/.github/workflows
 :int return 0
+:command release_source
+:blob executable 3
+cat
+:blob args 42
+.side_effects/app/.github/workflows/cd.yml
+:int return 0
+:text stdout_contains 17
+      source: ''
+
 :command license_line
 :blob executable 3
 sed

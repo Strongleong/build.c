@@ -2,6 +2,13 @@
 
 ## Upcoming
 
+### Added
+
+- `bootstrap` sets the release file in `cd.yml`. With `--stblib`, CD publishes
+  the header and a source archive with the documentation and examples.
+  This repository publishes `build.c` the same way. Applications get Linux,
+  macOS and Windows binaries. Both include `SHA256SUMS`.
+
 ### Changed
 
 - Updated embedded Optly to v3.4.0.
@@ -9,6 +16,11 @@
   You can still pass the output name as the third argument.
 - The default recipe builds `src/` and each child of `examples/`. Uncomment
   the `build_file()` call in `main()` to build `app.c` too.
+- `release` creates an annotated tag and pushes just that tag and `master`
+  in one atomic push.
+- CD runs the full CI suite on the tagged commit and publishes with `gh`.
+  The branch workflow skips duplicate builds on release pushes. Manual
+  releases now take an explicit tag.
 
 ## v2.3.0
 

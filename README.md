@@ -109,7 +109,20 @@ Bootstrap skips existing files. If you already have a `src/main.c`, it skips the
 Use `./build -r bootstrap` to see what it would write.
 
 CI builds and runs tests on pushes and pull requests to `master`.
-CD makes a github release when you push a `vX.Y.Z` tag (or when you start it by hand, then it takes the latest tag).
+Both templates use the same workflows. `bootstrap` sets `jobs.ci.with.source`
+in `.github/workflows/cd.yml` for you.
+
+- `source: ''` publishes the Linux, macOS and Windows (MSVC) executables
+  built by CI. The recipe should produce `out/<repository name>` (`.exe` on
+  Windows). After downloading on Linux or macOS, run `chmod +x <file>`.
+- `bootstrap -l -n mylib` sets `source: 'mylib.h'`. CD publishes the header
+  and a `.tar.gz` with the header, README, license, changelog and `examples/`.
+  If there is no `examples/`, it takes the starter example in `src/main.c`
+  when present. This repository sets `source: 'build.c'`.
+
+Both include `SHA256SUMS`. Download it alongside the files and run
+`sha256sum --check --ignore-missing SHA256SUMS`. GitHub's automatic source
+archives still contain the full project, including tests.
 
 If you don't like how it scaffolds my general c project template the you can go fuck yourself asshole!
 
@@ -140,13 +153,23 @@ If all three pass, it asks once before running these commands.
 ```
 git add .
 git commit -am 'chore: version bumped to vX.Y.Z'
-git tag vX.Y.Z
-git push origin master --tags
+git tag -a vX.Y.Z -m 'Release version vX.Y.Z'
+git push --atomic origin master tag vX.Y.Z
 ```
 
 Enter means yes. Answer `n` to keep the edits without running Git.
 `-f` / `--force` skips **all** prompts, including the push. Check `git status` first, as this commits unrelated changes too.
 `./build -r release -b patch` previews the edits and commands without running them.
+
+The push updates `master` and the new tag together. If the remote rejects
+either update, both stay local. Other local tags stay put.
+
+Pushing a `vX.Y.Z` tag starts CD. It runs CI on the tagged commit before
+publishing the matching changelog entry and files. When the branch and
+tag land together, the branch workflow skips its build and test jobs.
+
+To publish an existing tag manually, open **Actions → CD → Run workflow**
+and enter the tag, including the `v`. The same checks run before publication.
 
 ## Tests
 

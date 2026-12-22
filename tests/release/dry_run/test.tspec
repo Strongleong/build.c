@@ -21,7 +21,7 @@ docs/notes.txt .side_effects/notes.txt
 :blob args 53
 -r -c cc -x c++ -o .side_effects/out release -b patch
 :int return 0
-:text stdout 1133
+:text stdout 1183
 [BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v41.41.42
 [BUILD] INFO    Would update CHANGELOG.md
@@ -45,10 +45,10 @@ docs/notes.txt .side_effects/notes.txt
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out test
 [BUILD] INFO    + git add .
 [BUILD] INFO    + git commit -am "chore: version bumped to v41.41.42"
-[BUILD] INFO    + git tag v41.41.42
-[BUILD] INFO    + git push origin master --tags
+[BUILD] INFO    + git tag -a v41.41.42 -m "Release version v41.41.42"
+[BUILD] INFO    + git push --atomic origin master tag v41.41.42
 
-:text stdout@windows 1145
+:text stdout@windows 1195
 [BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v41.41.42
 [BUILD] INFO    Would update CHANGELOG.md
@@ -72,8 +72,8 @@ docs/notes.txt .side_effects/notes.txt
 [BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out test
 [BUILD] INFO    + git add .
 [BUILD] INFO    + git commit -am "chore: version bumped to v41.41.42"
-[BUILD] INFO    + git tag v41.41.42
-[BUILD] INFO    + git push origin master --tags
+[BUILD] INFO    + git tag -a v41.41.42 -m "Release version v41.41.42"
+[BUILD] INFO    + git push --atomic origin master tag v41.41.42
 
 :blob stderr 0
 
@@ -119,7 +119,7 @@ docs/notes.txt .side_effects/notes.txt
 :blob args 57
 -r -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:text stdout 645
+:text stdout 691
 [BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v42.0.0
 [BUILD] INFO    Would update CHANGELOG.md
@@ -131,10 +131,10 @@ docs/notes.txt .side_effects/notes.txt
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out test
 [BUILD] INFO    + git add .
 [BUILD] INFO    + git commit -am "chore: version bumped to v42.0.0"
-[BUILD] INFO    + git tag v42.0.0
-[BUILD] INFO    + git push origin master --tags
+[BUILD] INFO    + git tag -a v42.0.0 -m "Release version v42.0.0"
+[BUILD] INFO    + git push --atomic origin master tag v42.0.0
 
-:text stdout@windows 657
+:text stdout@windows 703
 [BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v42.0.0
 [BUILD] INFO    Would update CHANGELOG.md
@@ -146,8 +146,8 @@ docs/notes.txt .side_effects/notes.txt
 [BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out test
 [BUILD] INFO    + git add .
 [BUILD] INFO    + git commit -am "chore: version bumped to v42.0.0"
-[BUILD] INFO    + git tag v42.0.0
-[BUILD] INFO    + git push origin master --tags
+[BUILD] INFO    + git tag -a v42.0.0 -m "Release version v42.0.0"
+[BUILD] INFO    + git push --atomic origin master tag v42.0.0
 
 :blob stderr 0
 
@@ -352,11 +352,13 @@ Untouched: v41.41.410 v141.41.41 xv41.41.41 v41.41.41.1
 :command check
 :blob executable 2
 sh
-:blob args 168
--c "cd .side_effects/real && chmod -R u+w .git && git --git-dir=.git/origin.git cat-file -e v41.41.42:tested && git --git-dir=.git/origin.git log -1 --format=%s master"
+:blob args 295
+-c "cd .side_effects/real && chmod -R u+w .git && git --git-dir=.git/origin.git cat-file -e v41.41.42:tested && git --git-dir=.git/origin.git log -1 --format=%s master && git --git-dir=.git/origin.git cat-file -t v41.41.42 && git --git-dir=.git/origin.git tag -l --format='%(subject)' v41.41.42"
 :int return 0
-:text stdout 35
+:text stdout 65
 chore: version bumped to v41.41.42
+tag
+Release version v41.41.42
 
 
 :test declining_git_keeps_the_changes_local
@@ -372,7 +374,7 @@ sh
 :blob args 96
 -c "cd .side_effects/decline && echo n | ./build -c cc -x c++ --sanitizer none release -b patch"
 :int return 0
-:text stdout 524
+:text stdout 527
 [BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v41.41.42
 [BUILD] INFO    Bumped CHANGELOG.md to v41.41.42
@@ -381,10 +383,10 @@ sh
 [BUILD] INFO    ./build -d succeeded
 [BUILD] INFO    ./build test succeeded
 [BUILD] INFO    All checks passed for v41.41.42
-[BUILD] INFO    Commit all changes, tag v41.41.42 and push master and all tags to origin? [Y/n]
+[BUILD] INFO    Commit all changes, tag v41.41.42 and push master and the new tag to origin? [Y/n]
 [BUILD] INFO    Skipping Git, leaving changes in the working tree
 
-:text stdout@windows 536
+:text stdout@windows 539
 [BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v41.41.42
 [BUILD] INFO    Bumped CHANGELOG.md to v41.41.42
@@ -393,7 +395,7 @@ sh
 [BUILD] INFO    .\build.exe -d succeeded
 [BUILD] INFO    .\build.exe test succeeded
 [BUILD] INFO    All checks passed for v41.41.42
-[BUILD] INFO    Commit all changes, tag v41.41.42 and push master and all tags to origin? [Y/n]
+[BUILD] INFO    Commit all changes, tag v41.41.42 and push master and the new tag to origin? [Y/n]
 [BUILD] INFO    Skipping Git, leaving changes in the working tree
 
 :blob stderr 0

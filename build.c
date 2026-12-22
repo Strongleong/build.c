@@ -3338,16 +3338,55 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "  pull_request:\n"
     "    branches: [ master ]\n"
     "  workflow_dispatch:\n"
+    "  workflow_call:\n"
+    "    inputs:\n"
+    "      tag:\n"
+    "        required: true\n"
+    "        type: string\n"
+    "      source:\n"
+    "        type: string\n"
+    "    outputs:\n"
+    "      source:\n"
+    "        value: ${{ inputs.source }}\n"
+    "      commit:\n"
+    "        value: ${{ jobs.prepare.outputs.commit }}\n"
     "\n"
     "permissions:\n"
     "  contents: read\n"
     "\n"
     "concurrency:\n"
-    "  group: ci-${{ github.ref }}\n"
+    "  group: ci-${{ inputs.tag || github.ref }}\n"
     "  cancel-in-progress: true\n"
     "\n"
     "jobs:\n"
+    "  prepare:\n"
+    "    runs-on: ubuntu-latest\n"
+    "    outputs:\n"
+    "      commit: ${{ steps.ref.outputs.commit }}\n"
+    "      skip: ${{ steps.ref.outputs.skip }}\n"
+    "    steps:\n"
+    "      - uses: actions/checkout@v6\n"
+    "        with:\n"
+    "          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}\n"
+    "          fetch-depth: 0\n"
+    "\n"
+    "      - id: ref\n"
+    "        env:\n"
+    "          TAG: ${{ inputs.tag }}\n"
+    "        run: |\n"
+    "          commit=$(git rev-parse HEAD)\n"
+    "          echo \"commit=$commit\" >> \"$GITHUB_OUTPUT\"\n"
+    "          if [[ -n \"$TAG\" ]]; then\n"
+    "            [[ \"$TAG\" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]\n"
+    "            [[ \"$(git rev-parse \"refs/tags/$TAG^{commit}\")\" == \"$commit\" ]]\n"
+    "          elif [[ \"$GITHUB_EVENT_NAME\" == push ]] && git tag --points-at HEAD | grep -Ex 'v[0-9]+[.][0-9]+[.][0-9]+'; then\n"
+    "            echo \"CD runs CI for this tag\"\n"
+    "            echo \"skip=true\" >> \"$GITHUB_OUTPUT\"\n"
+    "          fi\n"
+    "\n"
     "  tests:\n"
+    "    needs: prepare\n"
+    "    if: needs.prepare.outputs.skip != 'true'\n"
     "    name: tests (${{ matrix.os }})\n"
     "    runs-on: ${{ matrix.os }}\n"
     "    strategy:\n"
@@ -3357,6 +3396,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "\n"
     "    steps:\n"
     "      - uses: actions/checkout@v6\n"
+    "        with:\n"
+    "          ref: ${{ needs.prepare.outputs.commit }}\n"
     "\n"
     "      - name: Build Strum\n"
     "        run: |\n"
@@ -3372,7 +3413,18 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "          cc build.c -o build\n"
     "          ./build && ./build test\n"
     "\n"
+    "      - uses: actions/upload-artifact@v7\n"
+    "        if: inputs.tag && !inputs.source\n"
+    "        with:\n"
+    "          name: binary-${{ runner.os }}-${{ runner.arch }}\n"
+    "          path: out/${{ github.event.repository.name }}\n"
+    "          if-no-files-found: error\n"
+    "\n";
+
+  static const char ci_windows[] =
     "  windows-mingw:\n"
+    "    needs: prepare\n"
+    "    if: needs.prepare.outputs.skip != 'true'\n"
     "    name: windows (mingw)\n"
     "    runs-on: windows-latest\n"
     "    defaults:\n"
@@ -3385,6 +3437,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "        run: git config --global core.symlinks true\n"
     "\n"
     "      - uses: actions/checkout@v6\n"
+    "        with:\n"
+    "          ref: ${{ needs.prepare.outputs.commit }}\n"
     "\n"
     "      # NOTE: Tests may call cc, which MinGW does not have. The copy stays next to gcc, which finds its tools from there.\n"
     "      - name: Add cc\n"
@@ -3412,6 +3466,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "        run: ./build.exe test\n"
     "\n"
     "  windows-msvc:\n"
+    "    needs: prepare\n"
+    "    if: needs.prepare.outputs.skip != 'true'\n"
     "    name: windows (msvc)\n"
     "    runs-on: windows-latest\n"
     "\n"
@@ -3421,6 +3477,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "        run: git config --global core.symlinks true\n"
     "\n"
     "      - uses: actions/checkout@v6\n"
+    "        with:\n"
+    "          ref: ${{ needs.prepare.outputs.commit }}\n"
     "\n"
     "      - uses: step-security/msvc-dev-cmd@v1\n"
     "\n"
@@ -3457,83 +3515,112 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     "        shell: bash\n"
     "        env:\n"
     "          MSYS: winsymlinks:nativestrict\n"
-    "        run: ./build.exe test\n";
+    "        run: ./build.exe test\n"
+    "\n"
+    "      - uses: actions/upload-artifact@v7\n"
+    "        if: inputs.tag && !inputs.source\n"
+    "        with:\n"
+    "          name: binary-${{ runner.os }}-${{ runner.arch }}\n"
+    "          path: out/${{ github.event.repository.name }}.exe\n"
+    "          if-no-files-found: error\n";
 
   static const char cd[] =
     "name: CD\n"
     "\n"
     "on:\n"
     "  push:\n"
-    "    tags:\n"
-    "      - 'v*'\n"
+    "    tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]\n"
     "  workflow_dispatch:\n"
+    "    inputs:\n"
+    "      tag:\n"
+    "        description: Existing tag to release (vX.Y.Z)\n"
+    "        required: true\n"
+    "        type: string\n"
     "\n"
     "permissions:\n"
-    "  contents: write\n"
+    "  contents: read\n"
+    "\n"
+    "concurrency:\n"
+    "  group: cd-${{ inputs.tag || github.ref_name }}\n"
     "\n"
     "jobs:\n"
+    "  ci:\n"
+    "    if: github.event.deleted != true\n"
+    "    uses: ./.github/workflows/ci.yml\n"
+    "    with:\n"
+    "      tag: ${{ inputs.tag || github.ref_name }}\n"
+    "      source: '%s'\n"
+    "\n"
     "  release:\n"
+    "    needs: ci\n"
     "    runs-on: ubuntu-latest\n"
+    "    permissions:\n"
+    "      contents: write\n"
+    "    env:\n"
+    "      TAG: ${{ inputs.tag || github.ref_name }}\n"
+    "      SOURCE: ${{ needs.ci.outputs.source }}\n"
     "\n"
     "    steps:\n"
     "      - uses: actions/checkout@v6\n"
     "        with:\n"
-    "          fetch-depth: 0\n"
-    "\n"
-    "      - name: Pick the tag to release\n"
-    "        run: |\n"
-    "          if [ \"$GITHUB_REF_TYPE\" = tag ]; then\n"
-    "            TAG=\"$GITHUB_REF_NAME\"\n"
-    "          else\n"
-    "            TAG=\"$(git describe --tags --abbrev=0 --match 'v*')\"\n"
-    "            git checkout -q \"$TAG\"\n"
-    "          fi\n"
-    "\n"
-    "          echo \"Releasing $TAG\"\n"
-    "          echo \"TAG=$TAG\" >> \"$GITHUB_ENV\"\n"
-    "\n"
-    "      - name: Build Strum\n"
-    "        run: |\n"
-    "          git clone --depth 1 --branch " BUILD_STRUM_VERSION
-    " https://github.com/Strongleong/Strum strum\n"
-    "          cd strum\n"
-    "          cc build.c -o build\n"
-    "          ./build -c cc\n"
-    "          echo \"$PWD/out\" >> \"$GITHUB_PATH\"\n"
-    "\n"
-    "      - name: Build and test\n"
-    "        run: |\n"
-    "          cc build.c -o build\n"
-    "          ./build && ./build test\n"
-    "\n"
-    "      - name: Check the changelog has an entry for this tag\n"
-    "        run: |\n"
-    "          if ! grep -Fxq \"## ${TAG}\" CHANGELOG.md; then\n"
-    "            echo \"::error::CHANGELOG.md has no '## ${TAG}' heading\"\n"
-    "            exit 1\n"
-    "          fi\n"
+    "          ref: refs/tags/${{ env.TAG }}\n"
     "\n"
     "      - name: Prepare release notes\n"
+    "        env:\n"
+    "          TESTED: ${{ needs.ci.outputs.commit }}\n"
     "        run: |\n"
-    "          awk -v heading=\"## ${TAG}\" '\n"
+    "          [[ \"$(git rev-parse HEAD)\" == \"$TESTED\" ]]\n"
+    "          awk -v heading=\"## $TAG\" '\n"
     "            $0 == heading { found=1; next }\n"
     "            found && /^## / { exit }\n"
     "            found { print }\n"
     "          ' CHANGELOG.md > release-notes.md\n"
     "\n"
     "          if ! grep -q '[^[:space:]]' release-notes.md; then\n"
-    "            echo \"::error::Could not extract changelog entry for ${TAG}\"\n"
+    "            echo \"::error::Missing or empty CHANGELOG.md entry for $TAG\"\n"
     "            exit 1\n"
     "          fi\n"
     "\n"
-    "          cat release-notes.md\n"
-    "\n"
-    "      - name: Create GitHub Release\n"
-    "        uses: softprops/action-gh-release@v3\n"
+    "      - uses: actions/download-artifact@v8\n"
+    "        if: env.SOURCE == ''\n"
     "        with:\n"
-    "          tag_name: ${{ env.TAG }}\n"
-    "          body_path: ${{ github.workspace }}/release-notes.md\n"
-    "          token: ${{ secrets.GITHUB_TOKEN }}\n";
+    "          pattern: binary-*\n"
+    "          path: dist\n"
+    "\n"
+    "      - name: Create GitHub release\n"
+    "        env:\n"
+    "          GH_TOKEN: ${{ github.token }}\n"
+    "        run: |\n"
+    "          repo=\"${GITHUB_REPOSITORY#*/}\"\n"
+    "          name=\"$repo-$TAG\"\n"
+    "          if [[ -n \"$SOURCE\" ]]; then\n"
+    "            files=(\"$SOURCE\" README.md LICENSE CHANGELOG.md)\n"
+    "            if [[ -d examples ]]; then\n"
+    "              files+=(examples)\n"
+    "            elif [[ -f src/main.c ]]; then\n"
+    "              files+=(src/main.c)\n"
+    "            fi\n"
+    "\n"
+    "            git archive --prefix=\"$name/\" -o \"$name.tar.gz\" HEAD -- \"${files[@]}\"\n"
+    "            assets=(\"$SOURCE\" \"$name.tar.gz\")\n"
+    "          else\n"
+    "            assets=()\n"
+    "            for dir in dist/binary-*; do\n"
+    "              platform=\"${dir#dist/binary-}\"\n"
+    "              ext=\"\"\n"
+    "              if [[ \"$platform\" == Windows-* ]]; then\n"
+    "                ext=\".exe\"\n"
+    "              fi\n"
+    "\n"
+    "              asset=\"$name-$platform$ext\"\n"
+    "              cp \"$dir/$repo$ext\" \"$asset\"\n"
+    "              assets+=(\"$asset\")\n"
+    "            done\n"
+    "            [[ ${#assets[@]} == 3 ]]\n"
+    "          fi\n"
+    "\n"
+    "          sha256sum \"${assets[@]}\" > SHA256SUMS\n"
+    "          gh release create \"$TAG\" --verify-tag --title \"$TAG\" --notes-file release-notes.md \"${assets[@]}\" SHA256SUMS\n";
 
   static const char clang_format[] =
     "BasedOnStyle: Google\n"
@@ -3675,7 +3762,9 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
   char   clangd_text[sizeof(clangd) + sizeof(clangd_lib) + 2 * BUILD_NAME_MAX];
   char   usage[sizeof(usage_lib) + 3 * BUILD_NAME_MAX] = "";
   char   readme_text[sizeof(readme) + 10 * BUILD_NAME_MAX + sizeof(usage)];
-  char   lib_path[BUILD_NAME_MAX + 2];
+  char   lib_path[BUILD_NAME_MAX + 2] = "";
+  char   ci_text[sizeof(ci) + sizeof(ci_windows)];
+  char   cd_text[sizeof(cd) + sizeof(lib_path)];
   char   lib_text[sizeof(lib_h) + 32 * BUILD_NAME_MAX + sizeof(license_text) + 4];
   size_t lib_len        = 0;
   size_t copyright_line = 1;
@@ -3742,6 +3831,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
     snprintf(clangd_text + strlen(clangd_text), sizeof(clangd_text) - strlen(clangd_text), clangd_lib, proj_name, upper);
   }
 
+  snprintf(ci_text, sizeof(ci_text), "%s%s", ci, ci_windows);
+  snprintf(cd_text, sizeof(cd_text), cd, lib_path);
   snprintf(readme_text, sizeof(readme_text), readme, proj_name, github, proj_name, github, proj_name, github, proj_name, github, proj_name, usage, folder);
 
   for (const char *p = license; !starts_with(p, "Copyright"); p++) {
@@ -3783,8 +3874,8 @@ static bool bootstrap(const BuildOptions *options, const char *proj_name, const 
          write_readme(options, readme_text) &&
          write_file(options, "src/main.c", main_text) &&
          (!is_stb || write_file(options, lib_path, lib_text)) &&
-         write_file(options, ".github/workflows/ci.yml", ci) &&
-         write_file(options, ".github/workflows/cd.yml", cd) &&
+         write_file(options, ".github/workflows/ci.yml", ci_text) &&
+         write_file(options, ".github/workflows/cd.yml", cd_text) &&
          write_file(options, ".clang-format", clang_format) &&
          write_file(options, ".clangd", clangd_text) &&
          write_file(options, ".gitattributes", gitattributes) &&
@@ -4192,7 +4283,7 @@ static bool release_git(Release *ctx) {
     BuildLogLevel saved = build_log_min_level;
 
     build_log_min_level = BUILD_LOG_INFO;
-    LOG_INFO("Commit all changes, tag %s and push master and all tags to origin? [Y/n]", ctx->new_tag);
+    LOG_INFO("Commit all changes, tag %s and push master and the new tag to origin? [Y/n]", ctx->new_tag);
     build_log_min_level = saved;
 
     if (!release_answer()) {
@@ -4202,13 +4293,15 @@ static bool release_git(Release *ctx) {
   }
 
   char message[sizeof("chore: version bumped to ") + BUILD_VERSION_TAG_MAX];
+  char annotation[sizeof("Release version ") + BUILD_VERSION_TAG_MAX];
 
   snprintf(message, sizeof(message), "chore: version bumped to %s", ctx->new_tag);
+  snprintf(annotation, sizeof(annotation), "Release version %s", ctx->new_tag);
 
   return run_command((char *[]){"git", "add", ".", NULL}, dry_run) == 0 &&
          run_command((char *[]){"git", "commit", "-am", message, NULL}, dry_run) == 0 &&
-         run_command((char *[]){"git", "tag", ctx->new_tag, NULL}, dry_run) == 0 &&
-         run_command((char *[]){"git", "push", "origin", "master", "--tags", NULL}, dry_run) == 0;
+         run_command((char *[]){"git", "tag", "-a", ctx->new_tag, "-m", annotation, NULL}, dry_run) == 0 &&
+         run_command((char *[]){"git", "push", "--atomic", "origin", "master", "tag", ctx->new_tag, NULL}, dry_run) == 0;
 }
 
 static bool release(const BuildOptions *options, OptlyCommand *command) {
@@ -4604,7 +4697,7 @@ int main(int argc, char **argv) {
           optly_flag_bool("force", .shortname = 'f', .description = "Apply version changes, commit, tag and push without asking")
         ),
         .usage_pre  = "Files and directories in .gitignore or build_release_skip (top of build.c) are skipped.",
-        .usage_post = "After both builds and tests pass, commit all changes, tag the version and push master and all tags to origin."
+        .usage_post = "After both builds and tests pass, commit all changes, tag the version and push master and the new tag to origin."
       ),
       optly_command("toc", "Update the table of contents in README.md"),
       optly_command("clean", "Remove the build output (--outdir) and compile_commands.json"),
