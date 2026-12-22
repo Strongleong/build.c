@@ -2,6 +2,8 @@
 
 ## Upcoming
 
+## v2.4.0
+
 ### Added
 
 - `bootstrap` sets the release file in `cd.yml`. With `--stblib`, CD publishes
