@@ -12,6 +12,11 @@
 - `bootstrap` adds a table of contents to the README. Run `./build toc` to
   update it after editing the headings, or to add one to an existing README.
 
+### Changed
+
+- The embedded Optly parser now supports all v3.3.0 flag types, required
+  flags and structured errors. Help lists enum values below the flag.
+
 ### Fixed
 
 - `./build` works right after `./build bootstrap`. It used to build

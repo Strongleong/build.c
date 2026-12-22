@@ -73,6 +73,8 @@ static bool build_game(const BuildOptions *options) {
 
 And call it from `main()` with the rest of them. There are more building blocks (`walk_dir`, `edit_file_lines`, `run_command` and stuff), they are listed at the top of `build.c`.
 
+Add custom commands and flag in `main()` using embeded [Optly](https://github.com/Strongleong/Optly) library.
+
 ## Bootstrap
 
 `build` have `bootstrap` command that auto-creates shit like readme, license and stuff.

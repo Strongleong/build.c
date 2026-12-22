@@ -240,9 +240,11 @@ static void build_log(BuildLogLevel level, const char *format, ...) {
 
 // end of logging
 
-// start of optly.h v3.2.2 (https://github.com/strongleong/optly), only the parts build.c uses
+// start of optly.h v3.3.0 (https://github.com/strongleong/optly)
 #define OPTLY_MAX_POSITIONALS    64
 #define OPTLY_FLAG_BUFFER_LENGTH 256
+#define OPTLY_ENUM_WIDTH         80
+#define OPTLY_MAX_ERRORS         32
 #define OPTLY_HELP_SHORT_FLAG    'h'
 #define OPTLY_LOG(level, ...)    (optly_quiet ? (void)0 : build_log(BUILD_LOG_##level, __VA_ARGS__))
 
@@ -251,14 +253,40 @@ static bool optly_quiet = false;
 
 typedef enum OptlyFlagType {
   OPTLY_TYPE_BOOL,
+  OPTLY_TYPE_CHAR,
   OPTLY_TYPE_STRING,
+  OPTLY_TYPE_INT8,
+  OPTLY_TYPE_INT16,
+  OPTLY_TYPE_INT32,
+  OPTLY_TYPE_INT64,
+  OPTLY_TYPE_UINT8,
+  OPTLY_TYPE_UINT16,
+  OPTLY_TYPE_UINT32,
+  OPTLY_TYPE_UINT64,
+  OPTLY_TYPE_FLOAT,
+  OPTLY_TYPE_DOUBLE,
   OPTLY_TYPE_ENUM,
 } OptlyFlagType;
 
 typedef union OptlyFlagValue {
-  bool   as_bool;
+  bool as_bool;
+
+  char   as_char;
   char  *as_string;
   char **as_enum;
+
+  int8_t  as_int8;
+  int16_t as_int16;
+  int32_t as_int32;
+  int64_t as_int64;
+
+  uint8_t  as_uint8;
+  uint16_t as_uint16;
+  uint32_t as_uint32;
+  uint64_t as_uint64;
+
+  float  as_float;
+  double as_double;
 } OptlyFlagValue;
 
 typedef struct {
@@ -266,6 +294,7 @@ typedef struct {
   char  shortname;
   char *description;
 
+  bool required;
   bool present;
 
   OptlyFlagValue value;
@@ -299,6 +328,30 @@ struct OptlyCommand {
   char *usage_pre;
   char *usage_post;
 };
+
+typedef enum OptlyErrorKind {
+  OPTLY_OK = 0,
+  OPTLY_ERR_UNKNOWN_FLAG,
+  OPTLY_ERR_UNKNOWN_COMMAND,
+  OPTLY_ERR_MISSING_VALUE,
+  OPTLY_ERR_INVALID_VALUE,
+  OPTLY_ERR_MISSING_REQUIRED,
+  OPTLY_ERR_POSITIONAL_TOO_FEW,
+  OPTLY_ERR_POSITIONAL_TOO_MANY,
+  OPTLY_ERR_DUPLICATE_VARIADIC,
+  OPTLY_ERR_BATCH_NON_BOOL,
+  Count_OptlyError
+} OptlyErrorKind;
+
+typedef struct OptlyError {
+  OptlyErrorKind kind;
+  const char    *arg;
+} OptlyError;
+
+typedef struct OptlyErrors {
+  OptlyError items[OPTLY_MAX_ERRORS];
+  size_t     count;
+} OptlyErrors;
 
 #define OPTLY_NULL_FLAG       {.fullname = NULL}
 #define OPTLY_NULL_COMMAND    {.name = NULL}
@@ -336,7 +389,18 @@ struct OptlyCommand {
   }
 
 #define optly_flag_bool(...)   optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_BOOL)
+#define optly_flag_char(...)   optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_CHAR)
 #define optly_flag_string(...) optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_STRING)
+#define optly_flag_int8(...)   optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_INT8)
+#define optly_flag_int16(...)  optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_INT16)
+#define optly_flag_int32(...)  optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_INT32)
+#define optly_flag_int64(...)  optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_INT64)
+#define optly_flag_uint8(...)  optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_UINT8)
+#define optly_flag_uint16(...) optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_UINT16)
+#define optly_flag_uint32(...) optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_UINT32)
+#define optly_flag_uint64(...) optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_UINT64)
+#define optly_flag_float(...)  optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_FLOAT)
+#define optly_flag_double(...) optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_DOUBLE)
 #define optly_flag_enum(...)   optly_flag(__VA_ARGS__, .type = OPTLY_TYPE_ENUM)
 
 #define optly_enum_values(...)  \
@@ -363,6 +427,50 @@ static OptlyFlag optly_builtin_flags[] = {
 };
 
 #define SHIFT_ARG(argv, argc) (++(argv), --(argc))
+
+static const char *optly_error_messages[] = {
+  [OPTLY_OK]                      = "No error",
+  [OPTLY_ERR_UNKNOWN_FLAG]        = "Unknown flag",
+  [OPTLY_ERR_UNKNOWN_COMMAND]     = "Unknown command",
+  [OPTLY_ERR_MISSING_VALUE]       = "Flag requires a value",
+  [OPTLY_ERR_INVALID_VALUE]       = "Invalid value for flag",
+  [OPTLY_ERR_MISSING_REQUIRED]    = "Required flag is not present",
+  [OPTLY_ERR_POSITIONAL_TOO_FEW]  = "Not enough positional arguments",
+  [OPTLY_ERR_POSITIONAL_TOO_MANY] = "Too many positional arguments",
+  [OPTLY_ERR_DUPLICATE_VARIADIC]  = "Duplicate variadic positional",
+  [OPTLY_ERR_BATCH_NON_BOOL]      = "Cannot batch non-boolean flags",
+};
+
+static inline const char *optly_error_message(OptlyErrorKind err) {
+  assert(Count_OptlyError == 10 && "Forgot to update optly_error_message");
+
+  assert(err >= OPTLY_OK && err < Count_OptlyError);
+  return optly_error_messages[err];
+}
+
+static inline void optly_error_print(const OptlyErrors *errs) {
+  for (size_t i = 0; i < errs->count; i++) {
+    fprintf(stdout, "ERROR: %s (%s)\n", optly_error_message(errs->items[i].kind), errs->items[i].arg);
+  }
+}
+
+static void optly_push_error(OptlyErrors *errs, OptlyErrorKind err, const char *arg) {
+  if (!errs) {
+    return;
+  }
+
+  if (errs->count < OPTLY_MAX_ERRORS) {
+    errs->items[errs->count++] = (OptlyError){err, arg};
+  }
+}
+
+static inline size_t optly_errors_count(const OptlyErrors *errs) {
+  return errs ? errs->count : 0;
+}
+
+static inline OptlyError optly_errors_at(const OptlyErrors *errs, size_t i) {
+  return errs->items[i];
+}
 
 static bool optly_has_commands(OptlyCommand *cmd) {
   return cmd && cmd->commands && !optly_is_command_null(cmd->commands);
@@ -412,23 +520,30 @@ static void optly_usage_signature(OptlyCommand *cmd) {
   fprintf(stderr, "\n");
 }
 
-static size_t optly_flag_signature(const OptlyFlag *flag, char *buf, size_t cap) {
-  char type[OPTLY_FLAG_BUFFER_LENGTH] = "";
-
-  if (flag->type == OPTLY_TYPE_ENUM && flag->value.as_enum) {
-    size_t offset = 0;
-
-    for (char **v = flag->value.as_enum + 1; *v && offset < sizeof(type); v++) {
-      offset += snprintf(type + offset, sizeof(type) - offset, "%s%s", v == flag->value.as_enum + 1 ? "[" : "|", *v);
-    }
-
-    if (offset < sizeof(type)) {
-      snprintf(type + offset, sizeof(type) - offset, "]");
-    }
-  } else if (flag->type == OPTLY_TYPE_STRING) {
-    snprintf(type, sizeof(type), "<str>");
+static const char *optly_flag_type_name(OptlyFlagType type) {
+  switch (type) {
+    case OPTLY_TYPE_BOOL:   return "";
+    case OPTLY_TYPE_CHAR:   return "<char>";
+    case OPTLY_TYPE_STRING: return "<str>";
+    case OPTLY_TYPE_INT8:   return "<i8>";
+    case OPTLY_TYPE_INT16:  return "<i16>";
+    case OPTLY_TYPE_INT32:  return "<i32>";
+    case OPTLY_TYPE_INT64:  return "<i64>";
+    case OPTLY_TYPE_UINT8:  return "<u8>";
+    case OPTLY_TYPE_UINT16: return "<u16>";
+    case OPTLY_TYPE_UINT32: return "<u32>";
+    case OPTLY_TYPE_UINT64: return "<u64>";
+    case OPTLY_TYPE_FLOAT:  return "<float>";
+    case OPTLY_TYPE_DOUBLE: return "<double>";
+    case OPTLY_TYPE_ENUM:   return "<enum>";
   }
 
+  return "";
+}
+
+// NOTE: Writes the left column of a flag's usage line, e.g. "-l --level <enum>".
+static size_t optly_flag_signature(const OptlyFlag *flag, char *buf, size_t cap) {
+  const char *type  = optly_flag_type_name(flag->type);
   const char *space = type[0] ? " " : "";
 
   if (flag->shortname && flag->fullname) {
@@ -469,6 +584,32 @@ static size_t optly_flag_print_width(OptlyFlag *flags) {
   return max;
 }
 
+static void optly_print_default_value(OptlyFlag *flag) {
+  if (flag->type == OPTLY_TYPE_BOOL) {
+    return;
+  }
+
+  fprintf(stderr, " (default: ");
+
+  switch (flag->type) {
+    case OPTLY_TYPE_CHAR:   fprintf(stderr, "%c", flag->value.as_char); break;
+    case OPTLY_TYPE_STRING: fprintf(stderr, "%s", flag->value.as_string); break;
+    case OPTLY_TYPE_INT8:   fprintf(stderr, "%d", flag->value.as_int8); break;
+    case OPTLY_TYPE_INT16:  fprintf(stderr, "%d", flag->value.as_int16); break;
+    case OPTLY_TYPE_INT32:  fprintf(stderr, "%d", flag->value.as_int32); break;
+    case OPTLY_TYPE_INT64:  fprintf(stderr, "%lld", (long long)flag->value.as_int64); break;
+    case OPTLY_TYPE_UINT8:  fprintf(stderr, "%u", flag->value.as_uint8); break;
+    case OPTLY_TYPE_UINT16: fprintf(stderr, "%u", flag->value.as_uint16); break;
+    case OPTLY_TYPE_UINT32: fprintf(stderr, "%u", flag->value.as_uint32); break;
+    case OPTLY_TYPE_UINT64: fprintf(stderr, "%llu", (unsigned long long)flag->value.as_uint64); break;
+    case OPTLY_TYPE_FLOAT:  fprintf(stderr, "%f", flag->value.as_float); break;
+    case OPTLY_TYPE_DOUBLE: fprintf(stderr, "%f", flag->value.as_double); break;
+    default:                break;
+  }
+
+  fprintf(stderr, ")");
+}
+
 static size_t optly_command_print_width(OptlyCommand *commands) {
   size_t max = 0;
 
@@ -494,19 +635,50 @@ static void optly_usage_commands_list(OptlyCommand *commands) {
   }
 }
 
+static void optly_usage_enum_values(char *const *values) {
+  const char   prefix[] = "      [";
+  const size_t indent   = sizeof(prefix) - 1;
+  size_t       column   = indent;
+
+  fputs(prefix, stderr);
+
+  for (char *const *v = values; *v; v++) {
+    // NOTE: Include the following '|' or ']'.
+    size_t len = strlen(*v) + 1;
+
+    if (OPTLY_ENUM_WIDTH && v != values && column + len > OPTLY_ENUM_WIDTH) {
+      fprintf(stderr, "\n%*s", (int)indent, "");
+      column = indent;
+    }
+
+    fprintf(stderr, "%s%c", *v, v[1] ? '|' : ']');
+    column += len;
+  }
+
+  fputc('\n', stderr);
+}
+
 static void optly_usage_flag(OptlyFlag *flag, size_t pad) {
   char buf[OPTLY_FLAG_BUFFER_LENGTH + 16];
 
   optly_flag_signature(flag, buf, sizeof(buf));
   fprintf(stderr, "  %-*s  %s", (int)pad, buf, flag->description ? flag->description : "");
 
-  if (flag->type == OPTLY_TYPE_ENUM && flag->value.as_enum && flag->value.as_enum[0]) {
-    fprintf(stderr, " (default: %s)", flag->value.as_enum[0]);
-  } else if (flag->type == OPTLY_TYPE_STRING && flag->value.as_string) {
-    fprintf(stderr, " (default: %s)", flag->value.as_string);
+  if (flag->required) {
+    fprintf(stderr, " (required)");
+  } else if (flag->type == OPTLY_TYPE_ENUM && flag->value.as_enum) {
+    if (flag->value.as_enum[0]) {
+      fprintf(stderr, " (default: %s)", flag->value.as_enum[0]);
+    }
+  } else if (flag->value.as_string != NULL) {
+    optly_print_default_value(flag);
   }
 
   fprintf(stderr, "\n");
+
+  if (flag->type == OPTLY_TYPE_ENUM && flag->value.as_enum && flag->value.as_enum[1]) {
+    optly_usage_enum_values(flag->value.as_enum + 1);
+  }
 }
 
 static void optly_usage_flags(OptlyFlag *flags) {
@@ -622,45 +794,73 @@ static OptlyFlag *optly_log_unknown_flag(const char *arg, OptlyCommand *command)
   return NULL;
 }
 
-static void optly_flag_set_value(OptlyFlag *flag, char *value, size_t *errors) {
+static void optly_flag_set_value(OptlyFlag *flag, char *value, OptlyErrors *errs) {
   assert(flag);
 
   if (flag->type != OPTLY_TYPE_BOOL && !value) {
     OPTLY_LOG(ERROR, "Flag --%s requires value", flag->fullname);
-    (*errors)++;
+    optly_push_error(errs, OPTLY_ERR_MISSING_VALUE, flag->fullname);
     return;
   }
 
   if (flag->type == OPTLY_TYPE_BOOL && value) {
     OPTLY_LOG(ERROR, "Flag --%s takes no value, got '%s'", flag->fullname, value);
-    (*errors)++;
+    optly_push_error(errs, OPTLY_ERR_INVALID_VALUE, value);
     return;
   }
 
-  if (flag->type == OPTLY_TYPE_ENUM) {
-    char **v = flag->value.as_enum + 1;
+  if (flag->type != OPTLY_TYPE_ENUM) {
+    flag->value.as_int64 = 0;
+  }
 
-    while (*v && strcmp(*v, value) != 0) {
-      v++;
+  char *end = "";
+
+  switch (flag->type) {
+    case OPTLY_TYPE_CHAR:   flag->value.as_char = *value; break;
+    case OPTLY_TYPE_STRING: flag->value.as_string = value; break;
+    case OPTLY_TYPE_INT8:   flag->value.as_int8 = (int8_t)strtoll(value, &end, 10); break;
+    case OPTLY_TYPE_INT16:  flag->value.as_int16 = (int16_t)strtoll(value, &end, 10); break;
+    case OPTLY_TYPE_INT32:  flag->value.as_int32 = (int32_t)strtoll(value, &end, 10); break;
+    case OPTLY_TYPE_INT64:  flag->value.as_int64 = (int64_t)strtoll(value, &end, 10); break;
+    case OPTLY_TYPE_UINT8:  flag->value.as_uint8 = (uint8_t)strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_UINT16: flag->value.as_uint16 = (uint16_t)strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_UINT32: flag->value.as_uint32 = (uint32_t)strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_UINT64: flag->value.as_uint64 = (uint64_t)strtoull(value, &end, 10); break;
+    case OPTLY_TYPE_FLOAT:  flag->value.as_float = (float)strtof(value, &end); break;
+    case OPTLY_TYPE_DOUBLE: flag->value.as_double = (double)strtod(value, &end); break;
+    case OPTLY_TYPE_BOOL:   flag->value.as_bool = true; break;
+    case OPTLY_TYPE_ENUM:   {
+      char **vals  = flag->value.as_enum;
+      bool   valid = false;
+
+      for (char **v = vals + 1; *v; v++) {
+        if (strcmp(*v, value) == 0) {
+          valid = true;
+          break;
+        }
+      }
+
+      if (!valid) {
+        OPTLY_LOG(ERROR, "Invalid enum value '%s' for --%s", value, flag->fullname);
+        optly_push_error(errs, OPTLY_ERR_INVALID_VALUE, value);
+        return;
+      }
+
+      flag->value.as_enum[0] = value;
+      break;
     }
+  }
 
-    if (!*v) {
-      OPTLY_LOG(ERROR, "Invalid enum value '%s' for --%s", value, flag->fullname);
-      (*errors)++;
-      return;
-    }
-
-    flag->value.as_enum[0] = value;
-  } else if (flag->type == OPTLY_TYPE_STRING) {
-    flag->value.as_string = value;
-  } else {
-    flag->value.as_bool = true;
+  if (*end != '\0') {
+    OPTLY_LOG(ERROR, "Argument '%s' is not a number (%s)", flag->fullname, value);
+    optly_push_error(errs, OPTLY_ERR_INVALID_VALUE, value);
+    return;
   }
 
   flag->present = true;
 }
 
-static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, size_t *errors) {
+static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, OptlyErrors *errors) {
   char **argv = *argv_ptr;
   int    argc = *argc_ptr;
   char  *arg  = *argv;
@@ -675,7 +875,7 @@ static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyComman
 
     if (!flag) {
       OPTLY_LOG(ERROR, "Unknown short flag: %s", sarg);
-      (*errors)++;
+      optly_push_error(errors, OPTLY_ERR_UNKNOWN_FLAG, arg);
 
       continue;
     }
@@ -688,13 +888,13 @@ static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyComman
     if (flag->type != OPTLY_TYPE_BOOL) {
       if (c + 1 != end) {
         OPTLY_LOG(ERROR, "Cannot batch non-boolean flag %s in %s", sarg, arg);
-        (*errors)++;
+        optly_push_error(errors, OPTLY_ERR_BATCH_NON_BOOL, &flag->shortname);
         continue;
       }
 
       if (argc <= 1) {
         OPTLY_LOG(ERROR, "No value for flag %s", sarg);
-        (*errors)++;
+        optly_push_error(errors, OPTLY_ERR_MISSING_VALUE, flag->fullname);
         break;
       }
 
@@ -710,7 +910,8 @@ static void optly_parse_batch_flags(char ***argv_ptr, int *argc_ptr, OptlyComman
   *argv_ptr = argv;
   *argc_ptr = argc;
 }
-static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, size_t *errors) {
+
+static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, OptlyErrors *errors) {
   char **argv = *argv_ptr;
   int    argc = *argc_ptr;
 
@@ -740,7 +941,7 @@ static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand
     // so the copy may not contain one even though the argument did.
     if (!eq2) {
       OPTLY_LOG(ERROR, "Unknown flag: %s", *argv);
-      (*errors)++;
+      optly_push_error(errors, OPTLY_ERR_UNKNOWN_FLAG, *argv);
       return;
     }
 
@@ -756,7 +957,7 @@ static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand
     OptlyFlag *parent_flag = optly_log_unknown_flag(arg, command);
 
     // NOTE: We can't save arg for later because it can point to local tmp (if arg was in form --flag=value)
-    (*errors)++;
+    optly_push_error(errors, OPTLY_ERR_UNKNOWN_FLAG, *argv);
 
     // NOTE: A parent's flag still takes its value, so the value is not mistaken for a command.
     if (parent_flag && !value && parent_flag->type != OPTLY_TYPE_BOOL && argv[1] && argv[1][0] != '-') {
@@ -784,7 +985,7 @@ static void optly_parse_long_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand
 /**
  * Parse flags from argv.
  */
-static void optly_parse_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, size_t *errors) {
+static void optly_parse_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *command, OptlyErrors *errors) {
   char **argv = *argv_ptr;
   int    argc = *argc_ptr;
 
@@ -802,6 +1003,7 @@ static void optly_parse_flags(char ***argv_ptr, int *argc_ptr, OptlyCommand *com
     optly_parse_long_flags(argv_ptr, argc_ptr, command, errors);
   }
 }
+
 static OptlyCommand *optly_parse_command(const char *arg, OptlyCommand *commands) {
   for (OptlyCommand *cmd = commands; !optly_is_command_null(cmd); cmd++) {
     if (strcmp(arg, cmd->name) == 0) {
@@ -847,23 +1049,44 @@ static void optly_push_positional(OptlyCommand *cmd, char *value) {
   }
 }
 
-static void optly_validate_positionals(OptlyCommand *cmd, size_t *errors) {
+static void optly_validate_flags(OptlyCommand *cmd, OptlyErrors *errors) {
+  for (OptlyFlag *flag = cmd->flags; !optly_is_flag_null(flag); flag++) {
+    if (flag->required && !flag->present) {
+      OPTLY_LOG(ERROR, "Required flag '--%s' is not present", flag->fullname);
+      optly_push_error(errors, OPTLY_ERR_MISSING_REQUIRED, flag->fullname);
+    }
+  }
+}
+
+static void optly_validate_positionals(OptlyCommand *cmd, OptlyErrors *errors) {
   if (!cmd->positionals) {
     return;
   }
 
+  bool infinite_found = false;
+
   for (OptlyPositional *pos = cmd->positionals; pos->name; pos++) {
+    if (pos->max == 0) {
+      if (infinite_found) {
+        OPTLY_LOG(FATAL, "Positional '%s' allows infinite values, but another variadic positional already exists", pos->name);
+        optly_push_error(errors, OPTLY_ERR_DUPLICATE_VARIADIC, pos->name);
+      }
+
+      infinite_found = true;
+    }
+
     if (pos->count < pos->min) {
       OPTLY_LOG(ERROR, "Not enough values for positional '%s'", pos->name);
-      (*errors)++;
+      optly_push_error(errors, OPTLY_ERR_POSITIONAL_TOO_FEW, pos->name);
     }
 
     if (pos->max != 0 && pos->count > pos->max) {
       OPTLY_LOG(ERROR, "Too many values for positional '%s'", pos->name);
-      (*errors)++;
+      optly_push_error(errors, OPTLY_ERR_POSITIONAL_TOO_MANY, pos->name);
     }
   }
 }
+
 static bool optly_is_command(OptlyCommand *command, const char *name) {
   return command && strcmp(command->name, name) == 0;
 }
@@ -896,14 +1119,72 @@ static bool optly_flag_value_bool(const OptlyCommand *command, const char *name)
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_bool : false;
 }
+
+static inline char optly_flag_value_char(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_char : '\0';
+}
+
 static char *optly_flag_value_string(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_string : "";
 }
+
+static inline int8_t optly_flag_value_int8(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_int8 : 0;
+}
+
+static inline int16_t optly_flag_value_int16(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_int16 : 0;
+}
+
+static inline int32_t optly_flag_value_int32(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_int32 : 0;
+}
+
+static inline int64_t optly_flag_value_int64(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_int64 : 0;
+}
+
+static inline uint8_t optly_flag_value_uint8(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_uint8 : 0;
+}
+
+static inline uint16_t optly_flag_value_uint16(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_uint16 : 0;
+}
+
+static inline uint32_t optly_flag_value_uint32(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_uint32 : 0;
+}
+
+static inline uint64_t optly_flag_value_uint64(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_uint64 : 0;
+}
+
+static inline float optly_flag_value_float(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_float : 0;
+}
+
+static inline double optly_flag_value_double(const OptlyCommand *command, const char *name) {
+  const OptlyFlag *flag = optly_get_flag(command, name);
+  return flag ? flag->value.as_double : 0;
+}
+
 static char *optly_flag_value_enum(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_enum[0] : "";
 }
+
 static OptlyPositional *optly_get_positional(OptlyCommand *command, const char *name) {
   for (OptlyPositional *p = command->positionals; p->name; p++) {
     if (strcmp(p->name, name) == 0) {
@@ -913,13 +1194,18 @@ static OptlyPositional *optly_get_positional(OptlyCommand *command, const char *
 
   return NULL;
 }
-static size_t optly_parse_args(int argc, char *argv[], OptlyCommand *main_cmd) {
+
+static OptlyErrors optly_parse_args(int argc, char *argv[], OptlyCommand *main_cmd) {
   assert(argc > 0);
-  size_t errors = 0;
+  OptlyErrors errors = {0};
 
   for (OptlyFlag *flag = optly_builtin_flags; !optly_is_flag_null(flag); flag++) {
     flag->present       = false;
     flag->value.as_bool = false;
+  }
+
+  if (main_cmd->name == NULL) {
+    main_cmd->name = argv[0];
   }
 
   OptlyCommand *current_cmd     = main_cmd;
@@ -963,7 +1249,7 @@ static size_t optly_parse_args(int argc, char *argv[], OptlyCommand *main_cmd) {
         optly_push_positional(current_cmd, arg);
       } else {
         OPTLY_LOG(ERROR, "Unknown command %s", arg);
-        errors++;
+        optly_push_error(&errors, OPTLY_ERR_UNKNOWN_COMMAND, arg);
       }
     }
 
@@ -974,6 +1260,7 @@ static size_t optly_parse_args(int argc, char *argv[], OptlyCommand *main_cmd) {
 
   if (!help->present) {
     for (OptlyCommand *cmd = main_cmd; cmd; cmd = cmd->next_command) {
+      optly_validate_flags(cmd, &errors);
       optly_validate_positionals(cmd, &errors);
     }
   }
@@ -4212,7 +4499,7 @@ int main(int argc, char **argv) {
     return BUILD_EXIT_FAILED;
   }
 
-  if (optly_parse_args(argc, argv, &command) > 0) {
+  if (optly_parse_args(argc, argv, &command).count > 0) {
     return BUILD_EXIT_USAGE;
   }
 

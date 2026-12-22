@@ -18,6 +18,10 @@ cc
 :text stderr_contains 31
 Usage: build [FLAGS] [COMMAND]
 
+:text stderr_contains 111
+  -l --log-level <enum>    Minimum log level (default: info)
+      [trace|debug|verbose|info|warn|error|fatal]
+
 
 :test subcommand_usage_shows_the_path_and_aligned_flags
 :command compile
@@ -37,14 +41,13 @@ release --help
 :text stderr_contains 29
 Usage: build release [FLAGS]
 
-:text stderr_contains 43
-  -b --bump [major|minor|patch]  Bump type
+:text stderr_contains 234
+  -b --bump <enum>    Bump type
+      [major|minor|patch]
+  -v --version <str>  Exact new version X.Y.Z (wins over --bump)
+  -f --force          Apply all vX.Y.Z replacements without prompting
 
-:text stderr_contains 76
-  -v --version <str>             Exact new version X.Y.Z (wins over --bump)
-
-:text stderr_contains 51
-  -h --help                      Show this message
+  -h --help           Show this message
 
 
 :test command_without_flags_has_no_blank_line_under_flags
