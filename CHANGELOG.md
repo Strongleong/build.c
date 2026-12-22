@@ -2,6 +2,8 @@
 
 ## Upcoming
 
+## v2.3.0
+
 ### Added
 
 - `bootstrap` writes a Strum test in `tests/hello/test.tspec` when it creates
