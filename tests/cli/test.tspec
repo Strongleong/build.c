@@ -41,11 +41,12 @@ release --help
 :text stderr_contains 29
 Usage: build release [FLAGS]
 
-:text stderr_contains 234
+:text stderr_contains 294
   -b --bump <enum>    Bump type
       [major|minor|patch]
   -v --version <str>  Exact new version X.Y.Z (wins over --bump)
-  -f --force          Apply all vX.Y.Z replacements without prompting
+  --show-output       Show build and test output
+  -f --force          Apply version changes, commit, tag and push without asking
 
   -h --help           Show this message
 

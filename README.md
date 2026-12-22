@@ -126,10 +126,23 @@ fenced code blocks are ignored. Stick to plain Markdown headings.
 
 It takes the current version from the first `## vX.Y.Z` in `CHANGELOG.md` and checks that `## Upcoming` actually has something in it (`### Section` with `- items` under it).
 Then it puts `## vX.Y.Z` right under `## Upcoming`, bumps every `#define WHATEVER_VERSION_MAJOR/MINOR/PATCH` and asks you about every `vX.Y.Z` it finds in the project.
-After that it runs `./build` and `./build -d` to check you didn't break shit, and tells you what to commit, tag and push.
-
-`--force` says yes to everything. `./build -r release ...` shows what it would do without touching anything.
 Stuff from `.gitignore` and `build_release_skip` (top of `build.c`) is left alone.
+
+Then it runs `./build`, `./build -d` and `./build test`, in that order.
+You only see the output of a failed check unless you pass `--show-output`.
+
+If all three pass, it asks once before running these commands.
+
+```
+git add .
+git commit -am 'chore: version bumped to vX.Y.Z'
+git tag vX.Y.Z
+git push origin master --tags
+```
+
+Enter means yes. Answer `n` to keep the edits without running Git.
+`-f` / `--force` skips **all** prompts, including the push. Check `git status` first, as this commits unrelated changes too.
+`./build -r release -b patch` previews the edits and commands without running them.
 
 ## Tests
 

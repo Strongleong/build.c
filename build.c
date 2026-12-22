@@ -1368,6 +1368,10 @@ static void quote_arg(Text *text, const char *arg) {
 #define getcwd            _getcwd
 #define popen             _popen
 #define pclose            _pclose
+#define fileno            _fileno
+#define dup               _dup
+#define dup2              _dup2
+#define close             _close
 #else
 #define PATH_SEP          "/"
 #define EXE_SUFFIX        ""
@@ -1541,6 +1545,84 @@ static int process_run(char *const argv[]) {
     }
   }
 #endif
+}
+
+// NOTE: tmpfile() on Windows tries to write to the root of the drive.
+static FILE *process_output_file(void) {
+  LOG_TRACE("process_output_file()");
+
+#ifdef _WIN32
+  char  dir[MAX_PATH + 1];
+  char  path[MAX_PATH + 1];
+  DWORD len = GetTempPathA(sizeof(dir), dir);
+
+  if (len == 0 || len >= sizeof(dir) || !GetTempFileNameA(dir, "bld", 0, path)) {
+    return NULL;
+  }
+
+  FILE *file = fopen(path, "w+bD");
+
+  if (file == NULL) {
+    DeleteFileA(path);
+  }
+
+  return file;
+#else
+  return tmpfile();
+#endif
+}
+
+// NOTE: Keep compiler and test diagnostics when a check fails.
+static int process_run_quiet(char *const argv[]) {
+  LOG_TRACE("process_run_quiet(%p)", (void *)argv);
+
+  FILE *output = process_output_file();
+
+  if (output == NULL) {
+    LOG_ERROR("Could not open a temporary file for %s", argv[0]);
+    return -1;
+  }
+
+  fflush(stdout);
+  fflush(stderr);
+
+  int out    = dup(fileno(stdout));
+  int err    = dup(fileno(stderr));
+  int status = -1;
+
+  if (out >= 0 && err >= 0 && dup2(fileno(output), fileno(stdout)) >= 0 && dup2(fileno(output), fileno(stderr)) >= 0) {
+    status = process_run(argv);
+  }
+
+  if (out >= 0) {
+    if (dup2(out, fileno(stdout)) < 0) {
+      status = -1;
+    }
+
+    close(out);
+  }
+
+  if (err >= 0) {
+    if (dup2(err, fileno(stderr)) < 0) {
+      status = -1;
+    }
+
+    close(err);
+  }
+
+  if (status != 0) {
+    char   buffer[BUILD_LINE_MAX];
+    size_t size;
+
+    rewind(output);
+
+    while ((size = fread(buffer, 1, sizeof(buffer), output)) > 0) {
+      fwrite(buffer, 1, size, stderr);
+    }
+  }
+
+  fclose(output);
+  return status;
 }
 
 static double timer_now(void) {
@@ -1851,6 +1933,7 @@ typedef struct Release {
   char                old_tag[BUILD_VERSION_TAG_MAX];
   char                new_tag[BUILD_VERSION_TAG_MAX];
   bool                force;
+  bool                show_output;
   size_t              updated;
 } Release;
 
@@ -3846,7 +3929,7 @@ static bool release_check_changelog(void) {
     return false;
   }
 
-  printf("  [X] " BUILD_CHANGELOG " '## Upcoming' is well-formed\n");
+  LOG_INFO(BUILD_CHANGELOG " '## Upcoming' is well-formed");
   return true;
 }
 
@@ -3976,12 +4059,24 @@ static bool release_replace_tag(const Release *ctx, const char *line, char *out)
   return replaced;
 }
 
-static void release_print_line(const char *prefix, const char *line) {
-  LOG_TRACE("release_print_line(\"%s\", %p)", prefix, (void *)line);
+static bool release_answer(void) {
+  LOG_TRACE("release_answer()");
 
-  fputs(prefix, stdout);
-  fwrite(line, 1, strcspn(line, "\r\n"), stdout);
-  fputc('\n', stdout);
+  char answer[64];
+
+  if (fgets(answer, sizeof(answer), stdin) == NULL) {
+    LOG_WARN("No answer on stdin, assuming no");
+    return false;
+  }
+
+  if (!line_complete(stdin, answer)) {
+    while (fgets(answer, sizeof(answer), stdin) != NULL && !line_complete(stdin, answer)) {
+    }
+
+    return false;
+  }
+
+  return is_blank(answer) || line_is(answer, "y") || line_is(answer, "Y");
 }
 
 static bool release_confirm(const Release *ctx, const char *path, size_t line_no, const char *before, const char *after) {
@@ -3991,25 +4086,24 @@ static bool release_confirm(const Release *ctx, const char *path, size_t line_no
     return true;
   }
 
-  printf("\n%s:%zu\n", path, line_no);
-  release_print_line("- ", before);
-  release_print_line("+ ", after);
+  // Never wait for input with the question hidden by --silent.
+  BuildLogLevel saved = build_log_min_level;
+
+  if (!ctx->options->dry_run) {
+    build_log_min_level = BUILD_LOG_INFO;
+  }
+
+  LOG_INFO("%s:%zu", path, line_no);
+  LOG_INFO("- %.*s", (int)strcspn(before, "\r\n"), before);
+  LOG_INFO("+ %.*s", (int)strcspn(after, "\r\n"), after);
 
   if (ctx->options->dry_run) {
     return true;
   }
 
-  printf("Apply? [Y/n] ");
-  fflush(stdout);
-
-  char answer[64];
-
-  if (fgets(answer, sizeof(answer), stdin) == NULL) {
-    LOG_WARN("No answer on stdin, leaving the line untouched");
-    return false;
-  }
-
-  return is_blank(answer) || line_is(answer, "y") || line_is(answer, "Y");
+  LOG_INFO("Apply? [Y/n]");
+  build_log_min_level = saved;
+  return release_answer();
 }
 
 static bool release_update_line(void *data, const char *path, size_t line_no, char *line) {
@@ -4064,29 +4158,73 @@ static WalkAction release_visit(void *data, const char *path, const DirEntry *en
   return WALK_NEXT;
 }
 
-static bool release_run_build(const BuildOptions *options, bool debug) {
-  LOG_TRACE("release_run_build(%p, %s)", (void *)options, debug ? "true" : "false");
+static bool release_run_check(const Release *ctx, const char *arg) {
+  LOG_TRACE("release_run_check(%p, \"%s\")", (void *)ctx, LOG_STR(arg));
 
-  BuildOptions build   = *options;
+  BuildOptions build   = *ctx->options;
   BuildCommand command = {0};
 
-  build.debug = debug;
+  build.debug = arg != NULL && strcmp(arg, "-d") == 0;
 
-  if (!command_add_self(&command, &build) || run_command(command.args, options->dry_run) != 0) {
+  if (!command_add_self(&command, &build) || (arg != NULL && !build.debug && !command_add(&command, arg))) {
     return false;
   }
 
-  if (!options->dry_run) {
-    printf("  [X] %s succeeded\n", debug ? "./build -d" : "./build");
+  if (build.dry_run) {
+    return run_command(command.args, true) == 0;
   }
 
+  int status = ctx->show_output ? run_command(command.args, false) : process_run_quiet(command.args);
+
+  if (status != 0) {
+    LOG_ERROR(BUILD_SELF_BINARY "%s%s failed (%d)", arg ? " " : "", arg ? arg : "", status);
+    return false;
+  }
+
+  LOG_INFO(BUILD_SELF_BINARY "%s%s succeeded", arg ? " " : "", arg ? arg : "");
   return true;
 }
 
-static bool release(const BuildOptions *options, const char *bump, const char *version, bool force) {
-  LOG_TRACE("release(%p, \"%s\", \"%s\", %s)", (void *)options, LOG_STR(bump), LOG_STR(version), force ? "true" : "false");
+static bool release_git(Release *ctx) {
+  LOG_TRACE("release_git(%p)", (void *)ctx);
 
-  Release  ctx        = {.options = options, .force = force};
+  bool dry_run = ctx->options->dry_run;
+
+  if (!dry_run && !ctx->force) {
+    BuildLogLevel saved = build_log_min_level;
+
+    build_log_min_level = BUILD_LOG_INFO;
+    LOG_INFO("Commit all changes, tag %s and push master and all tags to origin? [Y/n]", ctx->new_tag);
+    build_log_min_level = saved;
+
+    if (!release_answer()) {
+      LOG_INFO("Skipping Git, leaving changes in the working tree");
+      return true;
+    }
+  }
+
+  char message[sizeof("chore: version bumped to ") + BUILD_VERSION_TAG_MAX];
+
+  snprintf(message, sizeof(message), "chore: version bumped to %s", ctx->new_tag);
+
+  return run_command((char *[]){"git", "add", ".", NULL}, dry_run) == 0 &&
+         run_command((char *[]){"git", "commit", "-am", message, NULL}, dry_run) == 0 &&
+         run_command((char *[]){"git", "tag", ctx->new_tag, NULL}, dry_run) == 0 &&
+         run_command((char *[]){"git", "push", "origin", "master", "--tags", NULL}, dry_run) == 0;
+}
+
+static bool release(const BuildOptions *options, OptlyCommand *command) {
+  LOG_TRACE("release(%p, %p)", (void *)options, (void *)command);
+
+  const char *bump    = optly_flag_value_enum(command, "bump");
+  const char *version = optly_flag_value_string(command, "version");
+
+  Release ctx = {
+    .options     = options,
+    .force       = optly_flag_value_bool(command, "force"),
+    .show_output = optly_flag_value_bool(command, "show-output")
+  };
+
   uint16_t current[3] = {0};
   bool     changed    = false;
 
@@ -4107,7 +4245,7 @@ static bool release(const BuildOptions *options, const char *bump, const char *v
   }
 
   if (!options->dry_run) {
-    printf("  [X] Bumped " BUILD_CHANGELOG " to %s\n", ctx.new_tag);
+    LOG_INFO("Bumped " BUILD_CHANGELOG " to %s", ctx.new_tag);
   }
 
   if (!gitignore_load(&ctx.ignore, ".gitignore") || !walk_dir(".", release_visit, &ctx)) {
@@ -4117,20 +4255,18 @@ static bool release(const BuildOptions *options, const char *bump, const char *v
   if (ctx.updated == 0) {
     LOG_INFO("No version references to update");
   } else if (!options->dry_run) {
-    printf("  [X] Updated version references in project files\n");
+    LOG_INFO("Updated version references in %zu file%s", ctx.updated, ctx.updated == 1 ? "" : "s");
   }
 
-  if (!release_run_build(options, false) || !release_run_build(options, true)) {
+  if (!release_run_check(&ctx, NULL) || !release_run_check(&ctx, "-d") || !release_run_check(&ctx, "test")) {
     return false;
   }
 
-  printf("\nAll checks passed for %s.\n\n", ctx.new_tag);
-  printf("Remaining manual steps:\n");
-  printf("  git add .\n");
-  printf("  git commit -am 'chore: version bumped to %s'\n", ctx.new_tag);
-  printf("  git tag %s\n", ctx.new_tag);
-  printf("  git push origin master --tags\n");
-  return true;
+  if (!options->dry_run) {
+    LOG_INFO("All checks passed for %s", ctx.new_tag);
+  }
+
+  return release_git(&ctx);
 }
 
 static bool path_is_inside(const char *path) {
@@ -4271,7 +4407,7 @@ static BuildOptions build_options(OptlyCommand *command) {
 
   LOG_DEBUG("Options: cc=%s cxx=%s outdir=%s debug=%s dry_run=%s sanitizer=%s log_level=%s color=%s", options.cc, options.cxx, options.outdir, options.debug ? "yes" : "no", options.dry_run ? "yes" : "no", options.sanitizer, build_log_levels[build_log_min_level].name, build_color_names[build_log_color]);
 
-  if (optly_get_flag(command, "sanitizer")->present && !options.debug) {
+  if (optly_get_flag(command, "sanitizer")->present && !options.debug && !optly_is_command(command->next_command, "release")) {
     LOG_WARN("--sanitizer only applies to debug builds (-d)");
   }
 
@@ -4303,7 +4439,7 @@ static bool rebuild_if_needed(OptlyCommand *cli, int argc, char **argv) {
     return true;
   }
 
-  // NOTE: Only for the compiler and the log options.
+  // NOTE: Only for the compiler and output options.
   optly_quiet = true;
   optly_parse_args(argc, argv, cli);
   optly_quiet = false;
@@ -4322,7 +4458,12 @@ static bool rebuild_if_needed(OptlyCommand *cli, int argc, char **argv) {
     return false;
   }
 
-  if (!build_command(&command, compiler, BUILD_C, &options, binary, sources) || run_command(command.args, false) != 0) {
+  bool quiet = optly_is_command(cli->next_command, "release") && !optly_flag_value_bool(cli->next_command, "show-output");
+
+  if (
+    !build_command(&command, compiler, BUILD_C, &options, binary, sources) ||
+    (quiet ? process_run_quiet(command.args) : run_command(command.args, false)) != 0
+  ) {
     remove(binary);
     rename(old, binary);
     LOG_FATAL("Could not rebuild %s", binary);
@@ -4457,18 +4598,15 @@ int main(int argc, char **argv) {
       ),
       optly_command(
         "release",
-        .description = "Bump version, update CHANGELOG.md and version references, verify build",
+        .description = "Bump the version, build, test and ask before committing, tagging and pushing",
         .flags       = optly_flags(
           optly_flag_enum("bump", .shortname = 'b', .description = "Bump type", optly_enum_values(NULL, "major", "minor", "patch")),
           optly_flag_string("version", .shortname = 'v', .description = "Exact new version X.Y.Z (wins over --bump)"),
-          optly_flag_bool("force", .shortname = 'f', .description = "Apply all vX.Y.Z replacements without prompting")
+          optly_flag_bool("show-output", .description = "Show build and test output"),
+          optly_flag_bool("force", .shortname = 'f', .description = "Apply version changes, commit, tag and push without asking")
         ),
         .usage_pre  = "Files and directories in .gitignore or build_release_skip (top of build.c) are skipped.",
-        .usage_post = "After a successful release:\n"
-                      "  git add .\n"
-                      "  git commit -am 'chore: version bumped to vX.Y.Z'\n"
-                      "  git tag vX.Y.Z\n"
-                      "  git push origin master --tags"
+        .usage_post = "After both builds and tests pass, commit all changes, tag the version and push master and all tags to origin."
       ),
       optly_command("toc", "Update the table of contents in README.md"),
       optly_command("clean", "Remove the build output (--outdir) and compile_commands.json"),
@@ -4525,9 +4663,7 @@ int main(int argc, char **argv) {
     }
 
     if (optly_is_command(subcommand, "release")) {
-      const char *bump    = optly_flag_value_enum(subcommand, "bump");
-      const char *version = optly_flag_value_string(subcommand, "version");
-      return build_exit(release(&options, bump, version, optly_flag_value_bool(subcommand, "force")));
+      return build_exit(release(&options, subcommand));
     }
 
     if (optly_is_command(subcommand, "toc")) {

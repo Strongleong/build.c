@@ -14,6 +14,10 @@
 
 ### Changed
 
+- `release` runs `./build test` after both builds and logs the result of each
+  check. Pass `--show-output` to see output from successful checks too.
+- `release` asks before committing all changes, tagging the version and
+  pushing master and all tags to origin. **`--force` skips this prompt too.**
 - The embedded Optly parser now supports all v3.3.0 flag types, required
   flags and structured errors. Help lists enum values below the flag.
 

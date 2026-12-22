@@ -21,73 +21,59 @@ docs/notes.txt .side_effects/notes.txt
 :blob args 53
 -r -c cc -x c++ -o .side_effects/out release -b patch
 :int return 0
-:text stdout 865
-  [X] CHANGELOG.md '## Upcoming' is well-formed
+:text stdout 1133
+[BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v41.41.42
 [BUILD] INFO    Would update CHANGELOG.md
-
-./crlf.txt:1
-- Windows v41.41.41
-+ Windows v41.41.42
+[BUILD] INFO    ./crlf.txt:1
+[BUILD] INFO    - Windows v41.41.41
+[BUILD] INFO    + Windows v41.41.42
 [BUILD] INFO    Would update ./crlf.txt
-
-./docs/notes.txt:1
-- Current: v41.41.41
-+ Current: v41.41.42
-
-./docs/notes.txt:2
-- Mixed: v41.41.41 and v41.41.410
-+ Mixed: v41.41.42 and v41.41.410
+[BUILD] INFO    ./docs/notes.txt:1
+[BUILD] INFO    - Current: v41.41.41
+[BUILD] INFO    + Current: v41.41.42
+[BUILD] INFO    ./docs/notes.txt:2
+[BUILD] INFO    - Mixed: v41.41.41 and v41.41.410
+[BUILD] INFO    + Mixed: v41.41.42 and v41.41.410
 [BUILD] INFO    Would update ./docs/notes.txt
-
-./include/demo.h:4
-- #define DEMO_VERSION "v41.41.41"
-+ #define DEMO_VERSION "v41.41.42"
+[BUILD] INFO    ./include/demo.h:4
+[BUILD] INFO    - #define DEMO_VERSION "v41.41.41"
+[BUILD] INFO    + #define DEMO_VERSION "v41.41.42"
 [BUILD] INFO    Would update ./include/demo.h
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out test
+[BUILD] INFO    + git add .
+[BUILD] INFO    + git commit -am "chore: version bumped to v41.41.42"
+[BUILD] INFO    + git tag v41.41.42
+[BUILD] INFO    + git push origin master --tags
 
-All checks passed for v41.41.42.
-
-Remaining manual steps:
-  git add .
-  git commit -am 'chore: version bumped to v41.41.42'
-  git tag v41.41.42
-  git push origin master --tags
-
-:text stdout@windows 873
-  [X] CHANGELOG.md '## Upcoming' is well-formed
+:text stdout@windows 1145
+[BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v41.41.42
 [BUILD] INFO    Would update CHANGELOG.md
-
-.\crlf.txt:1
-- Windows v41.41.41
-+ Windows v41.41.42
+[BUILD] INFO    .\crlf.txt:1
+[BUILD] INFO    - Windows v41.41.41
+[BUILD] INFO    + Windows v41.41.42
 [BUILD] INFO    Would update .\crlf.txt
-
-.\docs\notes.txt:1
-- Current: v41.41.41
-+ Current: v41.41.42
-
-.\docs\notes.txt:2
-- Mixed: v41.41.41 and v41.41.410
-+ Mixed: v41.41.42 and v41.41.410
+[BUILD] INFO    .\docs\notes.txt:1
+[BUILD] INFO    - Current: v41.41.41
+[BUILD] INFO    + Current: v41.41.42
+[BUILD] INFO    .\docs\notes.txt:2
+[BUILD] INFO    - Mixed: v41.41.41 and v41.41.410
+[BUILD] INFO    + Mixed: v41.41.42 and v41.41.410
 [BUILD] INFO    Would update .\docs\notes.txt
-
-.\include\demo.h:4
-- #define DEMO_VERSION "v41.41.41"
-+ #define DEMO_VERSION "v41.41.42"
+[BUILD] INFO    .\include\demo.h:4
+[BUILD] INFO    - #define DEMO_VERSION "v41.41.41"
+[BUILD] INFO    + #define DEMO_VERSION "v41.41.42"
 [BUILD] INFO    Would update .\include\demo.h
 [BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out
 [BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out -d
-
-All checks passed for v41.41.42.
-
-Remaining manual steps:
-  git add .
-  git commit -am 'chore: version bumped to v41.41.42'
-  git tag v41.41.42
-  git push origin master --tags
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out test
+[BUILD] INFO    + git add .
+[BUILD] INFO    + git commit -am "chore: version bumped to v41.41.42"
+[BUILD] INFO    + git tag v41.41.42
+[BUILD] INFO    + git push origin master --tags
 
 :blob stderr 0
 
@@ -133,8 +119,8 @@ docs/notes.txt .side_effects/notes.txt
 :blob args 57
 -r -c cc -x c++ -o .side_effects/out release -v 42.0.0 -f
 :int return 0
-:text stdout 563
-  [X] CHANGELOG.md '## Upcoming' is well-formed
+:text stdout 645
+[BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v42.0.0
 [BUILD] INFO    Would update CHANGELOG.md
 [BUILD] INFO    Would update ./crlf.txt
@@ -142,17 +128,14 @@ docs/notes.txt .side_effects/notes.txt
 [BUILD] INFO    Would update ./include/demo.h
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out
 [BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out -d
+[BUILD] INFO    + ./build -c cc -x c++ -o .side_effects/out test
+[BUILD] INFO    + git add .
+[BUILD] INFO    + git commit -am "chore: version bumped to v42.0.0"
+[BUILD] INFO    + git tag v42.0.0
+[BUILD] INFO    + git push origin master --tags
 
-All checks passed for v42.0.0.
-
-Remaining manual steps:
-  git add .
-  git commit -am 'chore: version bumped to v42.0.0'
-  git tag v42.0.0
-  git push origin master --tags
-
-:text stdout@windows 571
-  [X] CHANGELOG.md '## Upcoming' is well-formed
+:text stdout@windows 657
+[BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
 [BUILD] INFO    Releasing v41.41.41 -> v42.0.0
 [BUILD] INFO    Would update CHANGELOG.md
 [BUILD] INFO    Would update .\crlf.txt
@@ -160,14 +143,11 @@ Remaining manual steps:
 [BUILD] INFO    Would update .\include\demo.h
 [BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out
 [BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out -d
-
-All checks passed for v42.0.0.
-
-Remaining manual steps:
-  git add .
-  git commit -am 'chore: version bumped to v42.0.0'
-  git tag v42.0.0
-  git push origin master --tags
+[BUILD] INFO    + .\build.exe -c cc -x c++ -o .side_effects/out test
+[BUILD] INFO    + git add .
+[BUILD] INFO    + git commit -am "chore: version bumped to v42.0.0"
+[BUILD] INFO    + git tag v42.0.0
+[BUILD] INFO    + git push origin master --tags
 
 :blob stderr 0
 
@@ -330,16 +310,14 @@ cc
 :command prepare
 :blob executable 2
 sh
-:blob args 299
--c "mkdir -p .side_effects/real/src && cp -R CHANGELOG.md docs include .side_effects/real/ && cp build.c .side_effects/real/ && echo 'int main(void) { return 0; }' > .side_effects/real/src/main.c && cp .side_effects/real/src/main.c .side_effects/real/app.c && cc build.c -o .side_effects/real/build"
-:blob args@windows 303
--c "mkdir -p .side_effects/real/src && cp -R CHANGELOG.md docs include .side_effects/real/ && cp build.c .side_effects/real/ && echo 'int main(void) { return 0; }' > .side_effects/real/src/main.c && cp .side_effects/real/src/main.c .side_effects/real/app.c && cc build.c -o .side_effects/real/build.exe"
+:blob args 15
+prepare.sh real
 :int return 0
 :command release
 :blob executable 2
 sh
-:blob args 90
--c "cd .side_effects/real && ./build -s -c cc -x c++ --sanitizer none release -b patch -f"
+:blob args 87
+-c "cd .side_effects/real && ./build -c cc -x c++ --sanitizer none release -b patch -f"
 :int return 0
 :file_contains 31 .side_effects/real/CHANGELOG.md 109
 # Changelog
@@ -371,3 +349,104 @@ Untouched: v41.41.410 v141.41.41 xv41.41.41 v41.41.41.1
 
 :file@posix 26 .side_effects/real/out/app
 :file@windows 30 .side_effects/real/out/app.exe
+:command check
+:blob executable 2
+sh
+:blob args 168
+-c "cd .side_effects/real && chmod -R u+w .git && git --git-dir=.git/origin.git cat-file -e v41.41.42:tested && git --git-dir=.git/origin.git log -1 --format=%s master"
+:int return 0
+:text stdout 35
+chore: version bumped to v41.41.42
+
+
+:test declining_git_keeps_the_changes_local
+:command prepare
+:blob executable 2
+sh
+:blob args 18
+prepare.sh decline
+:int return 0
+:command release
+:blob executable 2
+sh
+:blob args 96
+-c "cd .side_effects/decline && echo n | ./build -c cc -x c++ --sanitizer none release -b patch"
+:int return 0
+:text stdout 524
+[BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
+[BUILD] INFO    Releasing v41.41.41 -> v41.41.42
+[BUILD] INFO    Bumped CHANGELOG.md to v41.41.42
+[BUILD] INFO    No version references to update
+[BUILD] INFO    ./build succeeded
+[BUILD] INFO    ./build -d succeeded
+[BUILD] INFO    ./build test succeeded
+[BUILD] INFO    All checks passed for v41.41.42
+[BUILD] INFO    Commit all changes, tag v41.41.42 and push master and all tags to origin? [Y/n]
+[BUILD] INFO    Skipping Git, leaving changes in the working tree
+
+:text stdout@windows 536
+[BUILD] INFO    CHANGELOG.md '## Upcoming' is well-formed
+[BUILD] INFO    Releasing v41.41.41 -> v41.41.42
+[BUILD] INFO    Bumped CHANGELOG.md to v41.41.42
+[BUILD] INFO    No version references to update
+[BUILD] INFO    .\build.exe succeeded
+[BUILD] INFO    .\build.exe -d succeeded
+[BUILD] INFO    .\build.exe test succeeded
+[BUILD] INFO    All checks passed for v41.41.42
+[BUILD] INFO    Commit all changes, tag v41.41.42 and push master and all tags to origin? [Y/n]
+[BUILD] INFO    Skipping Git, leaving changes in the working tree
+
+:blob stderr 0
+
+:command check
+:blob executable 2
+sh
+:blob args 151
+-c "cd .side_effects/decline && test -f tested && grep -q v41.41.42 CHANGELOG.md && git diff --cached --quiet && ! git rev-parse --verify --quiet HEAD"
+:int return 0
+
+:test a_failed_test_stops_a_forced_release
+:command prepare
+:blob executable 2
+sh
+:blob args 20
+prepare.sh failure 1
+:int return 0
+:command release
+:blob executable 2
+sh
+:blob args 90
+-c "cd .side_effects/failure && ./build -c cc -x c++ --sanitizer none release -b patch -f"
+:int return 1
+:text stderr_contains 16
+test failed (1)
+
+:command check
+:blob executable 2
+sh
+:blob args 151
+-c "cd .side_effects/failure && test -f tested && grep -q v41.41.42 CHANGELOG.md && git diff --cached --quiet && ! git rev-parse --verify --quiet HEAD"
+:int return 0
+
+:test enter_accepts_the_git_prompt
+:command prepare
+:blob executable 2
+sh
+:blob args 17
+prepare.sh accept
+:int return 0
+:command release
+:blob executable 2
+sh
+:blob args 107
+-c "cd .side_effects/accept && echo | ./build -c cc -x c++ --sanitizer none release -b patch --show-output"
+:int return 0
+:text stdout_contains 30
+[BUILD] INFO    + strum tests
+
+:command check
+:blob executable 2
+sh
+:blob args 170
+-c "cd .side_effects/accept && chmod -R u+w .git && git --git-dir=.git/origin.git cat-file -e master:tested && git --git-dir=.git/origin.git rev-parse --verify v41.41.42"
+:int return 0
