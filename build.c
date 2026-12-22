@@ -448,7 +448,7 @@ static inline const char *optly_error_message(OptlyErrorKind err) {
   return optly_error_messages[err];
 }
 
-static inline void optly_error_print(const OptlyErrors *errs) {
+void optly_error_print(const OptlyErrors *errs) {
   for (size_t i = 0; i < errs->count; i++) {
     fprintf(stdout, "ERROR: %s (%s)\n", optly_error_message(errs->items[i].kind), errs->items[i].arg);
   }
@@ -464,11 +464,11 @@ static void optly_push_error(OptlyErrors *errs, OptlyErrorKind err, const char *
   }
 }
 
-static inline size_t optly_errors_count(const OptlyErrors *errs) {
+size_t optly_errors_count(const OptlyErrors *errs) {
   return errs ? errs->count : 0;
 }
 
-static inline OptlyError optly_errors_at(const OptlyErrors *errs, size_t i) {
+OptlyError optly_errors_at(const OptlyErrors *errs, size_t i) {
   return errs->items[i];
 }
 
@@ -1120,7 +1120,7 @@ static bool optly_flag_value_bool(const OptlyCommand *command, const char *name)
   return flag ? flag->value.as_bool : false;
 }
 
-static inline char optly_flag_value_char(const OptlyCommand *command, const char *name) {
+char optly_flag_value_char(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_char : '\0';
 }
@@ -1130,52 +1130,52 @@ static char *optly_flag_value_string(const OptlyCommand *command, const char *na
   return flag ? flag->value.as_string : "";
 }
 
-static inline int8_t optly_flag_value_int8(const OptlyCommand *command, const char *name) {
+int8_t optly_flag_value_int8(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_int8 : 0;
 }
 
-static inline int16_t optly_flag_value_int16(const OptlyCommand *command, const char *name) {
+int16_t optly_flag_value_int16(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_int16 : 0;
 }
 
-static inline int32_t optly_flag_value_int32(const OptlyCommand *command, const char *name) {
+int32_t optly_flag_value_int32(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_int32 : 0;
 }
 
-static inline int64_t optly_flag_value_int64(const OptlyCommand *command, const char *name) {
+int64_t optly_flag_value_int64(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_int64 : 0;
 }
 
-static inline uint8_t optly_flag_value_uint8(const OptlyCommand *command, const char *name) {
+uint8_t optly_flag_value_uint8(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_uint8 : 0;
 }
 
-static inline uint16_t optly_flag_value_uint16(const OptlyCommand *command, const char *name) {
+uint16_t optly_flag_value_uint16(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_uint16 : 0;
 }
 
-static inline uint32_t optly_flag_value_uint32(const OptlyCommand *command, const char *name) {
+uint32_t optly_flag_value_uint32(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_uint32 : 0;
 }
 
-static inline uint64_t optly_flag_value_uint64(const OptlyCommand *command, const char *name) {
+uint64_t optly_flag_value_uint64(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_uint64 : 0;
 }
 
-static inline float optly_flag_value_float(const OptlyCommand *command, const char *name) {
+float optly_flag_value_float(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_float : 0;
 }
 
-static inline double optly_flag_value_double(const OptlyCommand *command, const char *name) {
+double optly_flag_value_double(const OptlyCommand *command, const char *name) {
   const OptlyFlag *flag = optly_get_flag(command, name);
   return flag ? flag->value.as_double : 0;
 }
