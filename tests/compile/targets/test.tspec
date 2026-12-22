@@ -426,7 +426,7 @@ cc
 -r -d -c gcc -o .side_effects/out
 :int return 0
 :text stdout_contains 94
-+ gcc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs examples/app.c -o .side_effects/out\app.exe
++ gcc -std=c99 -Wall -Wextra -O0 -g3 -I. -I./libs examples\app.c -o .side_effects/out\app.exe
 
 :text stderr 67
 [BUILD] WARN    No address sanitizer for gcc, building without one
