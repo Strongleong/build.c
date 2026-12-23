@@ -15,19 +15,22 @@ For better one use [nob.h](https://github.com/tsoding/nob.h) by @Tsoding
 - [Updating the contents](#updating-the-contents)
 - [Release](#release)
 - [Tests](#tests)
+- [Related projects](#related-projects)
 
 ## How to use
 
-Just copy it to your project and use it.
+This project uses [build.c](https://github.com/Strongleong/build.c) to build itself. Copy the file into your project.
 
-```
+```console
 wget https://github.com/Strongleong/build.c/raw/refs/heads/master/build.c
-cc build.c -o build
-./build bootstrap   # skip this if you already have a project
-./build
 ```
 
-This is it.
+```console
+cc -o build build.c
+./build --help
+```
+
+Run `./build bootstrap` in a new project. Run `./build` to compile it.
 
 ## How to configure
 
@@ -176,3 +179,9 @@ and enter the tag, including the `v`. The same checks run before publication.
 `./build test` runs `tests/` with [strum](https://github.com/Strongleong/strum) v1.4.0 or newer.
 Pass `./build test -t /path/to/runner` to use another runner.
 On Windows run it from Git Bash with a `cc` on `PATH`, and clone with symlinks on: the test folders link to `build.c` (Developer Mode, then `git config --global core.symlinks true` before cloning).
+
+## Related projects
+
+- [Optly](https://github.com/Strongleong/Optly) — Command-line argument parsing in C.
+- [Strum](https://github.com/Strongleong/Strum) — Run command-line tests from `.tspec` files.
+- [logcie](https://github.com/Strongleong/logcie) — Single-header logging with custom sinks.
