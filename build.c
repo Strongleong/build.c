@@ -1,5 +1,5 @@
 /*
- * build.c v2.3.0
+ * build.c v2.4.0
  *
  * Bootstrap: cc -o build build.c
  * Run:       ./build [options]
